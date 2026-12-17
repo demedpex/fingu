@@ -31,6 +31,7 @@ const json = (res, code, body) => {
   res.end(JSON.stringify(body ?? null));
 };
 const readBody = async (req) => {
+  if (process.env.VERCEL && 'body' in req) { const b = req.body; return typeof b === 'string' ? (b ? JSON.parse(b) : {}) : (b || {}); } // Vercel 이 미리 읽어둔 본문
   let s = '';
   for await (const ch of req) { s += ch; if (s.length > 1e5) throw new HttpError(413, '요청이 너무 커요'); }
   try { return s ? JSON.parse(s) : {}; } catch { throw new HttpError(400, '잘못된 요청'); }
@@ -54,7 +55,7 @@ async function serveFile(res, base, rel, cache, req) {
   } catch { return false; }
 }
 
-const server = http.createServer(async (req, res) => {
+export async function handler(req, res) {
   const url = new URL(req.url, 'http://x');
   const path = decodeURIComponent(url.pathname);
   try {
@@ -93,6 +94,7 @@ const server = http.createServer(async (req, res) => {
     console.error(e);
     json(res, 500, { error: '서버 오류가 났어요' });
   }
-});
+}
 
-server.listen(PORT, () => console.log(`fingoo → http://localhost:${PORT}  (설계서: /spec)`));
+// 로컬: node server/index.mjs 로 직접 띄움 / Vercel: api/index.mjs 가 handler 만 가져다 씀
+if (!process.env.VERCEL) http.createServer(handler).listen(PORT, () => console.log(`fingoo → http://localhost:${PORT}  (설계서: /spec)`));

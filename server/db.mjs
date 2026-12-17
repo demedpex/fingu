@@ -7,7 +7,7 @@ if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL 없음 (.env.local 
 pg.types.setTypeParser(1082, (v) => v);
 pg.types.setTypeParser(20, (v) => Number(v)); // bigint(count, bigserial) → number
 
-export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 10 });
+export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: process.env.VERCEL ? 3 : 10 });
 
 export async function tx(fn) {
   const c = await pool.connect();
