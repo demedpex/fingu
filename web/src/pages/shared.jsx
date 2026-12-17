@@ -109,12 +109,12 @@ function Login() {
 function Role() {
   const [role, setRole] = useState(OB.role);
   const pick = (r, e) => { OB.role = r; setRole(r); const p = rel(e.currentTarget); sparks(p.x, p.y, 12); };
-  const say = role === 'parent' ? <>체험용 아이 <b>민준</b>이가<br />함께 만들어져요!</> : role === 'kid' ? <>체험용 <b>엄마</b>가 함께 만들어지고<br />요청을 자동으로 승인해줘요!</> : <>역할을 골라봐!<br />나중에 더보기에서 바꿀 수 있어</>;
+  const say = role === 'parent' ? <>가입 후 <b>가족 연결</b>에서<br />아이 아이디로 초대할 수 있어요</> : role === 'kid' ? <>가입 후 <b>가족 연결</b>에서<br />보호자에게 연결을 요청해요</> : <>역할을 골라봐!<br />아이 또는 보호자로 시작해요</>;
   return (
     <Screen h={<Hdr t="" />} foot={<button className="btn big" disabled={!role} onClick={() => go('profile')}>다음</button>}>
       <div className="pad stg role">
         <div className="h1 center">누구로 체험할까요?</div>
-        <div className="sub center mt12">개인정보 없이 아이디와 비밀번호만 만들어요<br />가족 구성원은 자동으로 만들어져요</div>
+        <div className="sub center mt12">개인정보 없이 아이디와 비밀번호만 만들어요<br />가족은 가입 후 아이디로 연결해요</div>
         <div className="who mt28">
           <button className={role === 'kid' ? 'sel' : ''} onClick={(e) => pick('kid', e)}><div className="ci" style={{ background: '#E6F0FF' }}><Img n="p_main" /></div><b>아이</b><span>용돈을 관리하고<br />주식과 퀴즈로 배워요</span></button>
           <button className={role === 'parent' ? 'sel' : ''} onClick={(e) => pick('parent', e)}><div className="ci" style={{ background: '#FFF3D6' }}><Img n="p_family" /></div><b>보호자</b><span>용돈 보내기 · 승인<br />레포트</span></button>
