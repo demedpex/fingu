@@ -1,0 +1,56 @@
+import { createRoot } from 'react-dom/client';
+import './styles/base.css';
+import './styles/app.css';
+import './styles/mobile.css';
+import './styles/toss.css';
+import { getUid, loadMe, isKid, setToastFn, setAuthLost, haptic, api, refresh } from './lib/core';
+import { actions } from './lib/kit';
+import { register, go, Navigator, setCloseOverlays, enableSwipeBack } from './lib/nav';
+import { enablePullRefresh } from './lib/ptr';
+import { OverlayHost, toast, closeSheet, uiStore } from './lib/ui';
+import { TabBar, Fab } from './lib/kit';
+import { ripple } from './lib/fx';
+import { sharedPages, Warp } from './pages/shared';
+import { kidPages } from './pages/kid';
+import { parentPages } from './pages/parent';
+
+register({ ...sharedPages, ...kidPages, ...parentPages });
+setToastFn(toast);
+setCloseOverlays(() => { const s = uiStore.get(); if (s.cele || s.warp) return true; return closeSheet(); });
+setAuthLost(() => go('splash', {}, 'root'));
+
+function App() {
+  return (
+    <>
+      <Navigator TabBar={TabBar} Fab={Fab} />
+      <OverlayHost Warp={Warp} />
+    </>
+  );
+}
+
+const el = document.getElementById('app');
+// 전역: 버튼 리플 + 햅틱
+el.addEventListener('pointerdown', (e) => {
+  const t = e.target.closest('.btn,[data-rip],.tap,.chip,.gopt,.opt');
+  if (!t || t.disabled) return;
+  if (t.classList.contains('btn') || t.dataset.rip !== undefined) ripple(t, e);
+  haptic(5);
+});
+// 핀치 줌 방지 (iOS) — 더블탭 줌은 CSS touch-action 으로 막음
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+createRoot(el).render(<App />);
+enableSwipeBack(el);
+enablePullRefresh(el);
+// 스크롤되면 헤더에 구분선 (네이티브 내비게이션 바 느낌)
+el.addEventListener('scroll', (e) => { const b = e.target; if (b.classList?.contains('body')) b.parentElement.classList.toggle('scrolled', b.scrollTop > 4); }, true);
+window.__fg = { go, api, actions, refresh }; // 체험판 디버그용
+
+(async () => {
+  if (getUid()) {
+    try { await loadMe(); go(isKid() ? 'k_home' : 'p_home', {}, 'root'); return; } catch { /* 세션 만료 */ }
+  }
+  go('splash', {}, 'root');
+})();
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {});

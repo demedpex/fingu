@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#348BFF">
+<title>핀구 — 우리 가족 첫 금융 놀이터 (체험판)</title>
+<link rel="icon" href="/assets/o_logo.webp">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="/classic/base.css">
+<link rel="stylesheet" href="/classic/app.css">
+</head>
+<body>
+<div id="stage">
+  <aside class="side">
+    <h1><img src="/assets/o_logo.webp" alt="">핀구</h1>
+    <p>Z세대 아이와 보호자를 위한 <b>금융 체험 앱</b>이에요.<br>회원가입·인증 없이 바로 체험할 수 있고, 모든 돈은 가상 핀머니예요.</p>
+    <div class="kbd">⏱ 오른쪽 아래 시계 버튼 = <b>시간 여행</b><br>더보기 → <b>다른 가족 입장으로 보기</b><br>더보기 → 체험 처음부터 다시하기</div>
+    <p><a href="/spec" target="_blank">📐 화면설계서 보기 →</a></p>
+  </aside>
+  <div class="phone"><div class="scr" id="scr"></div></div>
+</div>
+<script src="/classic/core.js"></script>
+<script src="/classic/shared.js"></script>
+<script src="/classic/kid.js"></script>
+<script src="/classic/parent.js"></script>
+<script>
+SCR = document.getElementById('scr');
+bindRoot();
+async function boot() {
+  STACK.forEach((s) => s.el.remove()); STACK = []; busy = false;
+  if (UID) {
+    try { await loadMe(); return go(isKid() ? 'k_home' : 'p_home', {}, 'root'); }
+    catch (e) { setUid(null); }
+  }
+  go('splash', {}, 'root');
+}
+window.addEventListener('error', (e) => console.error(e.error || e.message));
+window.addEventListener('unhandledrejection', (e) => console.error(e.reason));
+boot();
+</script>
+</body>
+</html>

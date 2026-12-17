@@ -1,0 +1,121 @@
+/* ───────── 모바일 웹앱 셸 (풀스크린 · safe-area) ───────── */
+:root{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--g50)}
+body{position:fixed;inset:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+input,textarea{-webkit-user-select:text;user-select:text;font-size:16px!important}
+#app{position:relative;height:100%;height:100dvh;width:100%;max-width:480px;margin:0 auto;overflow:hidden;background:var(--g50);isolation:isolate}
+@media (min-width:481px){body{background:#E9EDF3}#app{box-shadow:0 0 0 1px var(--g200),0 20px 60px rgba(6,25,77,.12)}}
+
+/* 페이지 */
+.pg{padding-top:var(--st)}
+.pg.full{padding-top:0}
+.pg.hid{visibility:hidden}
+.pg .body{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.pg.dark .tabbar{background:#fff;color:var(--g900)}
+.pg.dark .foot{background:linear-gradient(transparent,#0E1230 30%)}
+.pg.dark .sub,.pg.dark .cap{color:#A9B3D6}
+.pg.dark .hdr .bk{color:#fff}
+.pg.dark .card .cap,.pg.dark .card .sub,.pg.dark .say{color:var(--g700)}
+.pg.dark .card{color:var(--g900)}
+.tabbar{height:calc(64px + var(--sb));padding:8px 8px calc(6px + var(--sb))}
+.foot{padding-bottom:calc(14px + var(--sb))}
+.fab{bottom:calc(80px + var(--sb))}
+.toast{bottom:calc(96px + var(--sb))}
+.sheet{padding-bottom:calc(24px + var(--sb));max-height:88%}
+.ov.center .sheet{padding-bottom:24px}
+.fx{z-index:150}
+
+/* 스태거 인덱스 */
+.stg>:nth-child(1){--i:0}.stg>:nth-child(2){--i:1}.stg>:nth-child(3){--i:2}.stg>:nth-child(4){--i:3}.stg>:nth-child(5){--i:4}
+.stg>:nth-child(6){--i:5}.stg>:nth-child(7){--i:6}.stg>:nth-child(8){--i:7}.stg>:nth-child(9){--i:8}.stg>:nth-child(10){--i:9}
+.stg>:nth-child(11){--i:10}.stg>:nth-child(12){--i:11}.stg>:nth-child(13){--i:12}.stg>:nth-child(14){--i:13}.stg>:nth-child(n+15){--i:14}
+
+/* ── 스플래시 (영상) ── */
+.splash{justify-content:flex-start;background:#348BFF}
+.splash .spv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:spvIn 1.2s ease both}
+@keyframes spvIn{from{transform:scale(1.15);filter:blur(6px)}}
+.splash:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(52,139,255,.55) 0%,rgba(52,139,255,0) 42%);pointer-events:none}
+.splash .spt{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;padding-top:calc(var(--st) + 9vh);text-shadow:0 2px 12px rgba(6,25,77,.25)}
+.splash .lg{width:88px;height:88px;border-radius:26px}
+.splash h1{margin-top:12px}
+.splash .snow{position:absolute;inset:0;z-index:1;pointer-events:none}
+
+/* ── 인트로 ── */
+.intro{position:absolute;inset:0;display:flex;flex-direction:column;background:#fff;touch-action:pan-y}
+.intro .vis{height:58%;flex:none;border-radius:0 0 36px 36px;animation:visIn .55s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 10px 30px rgba(6,25,77,.08)}
+@keyframes visIn{from{transform:translateX(calc(var(--dir,1) * 30%));opacity:0}}
+.intro .iv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.intro .vis .obj{z-index:2;width:58px;filter:drop-shadow(0 6px 10px rgba(6,25,77,.2))}
+.intro .itx{flex:1;padding-top:20px}
+.intro .foot{background:#fff}
+
+/* ── 프로필 / 아이템 ── */
+.avbig{width:150px;height:150px;border-radius:50%;margin:0 auto;background:radial-gradient(circle at 50% 40%,#fff,var(--sky-l));display:grid;place-items:center;overflow:hidden;box-shadow:0 10px 30px rgba(52,139,255,.25),inset 0 -8px 0 rgba(52,139,255,.08)}
+.avstage{position:relative;width:180px;height:180px;margin:6px auto 0;border-radius:50%;background:radial-gradient(circle at 50% 40%,#fff,#E3EEFF);display:grid;place-items:center;overflow:hidden}
+.avstage .spot{position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent 0 20deg,rgba(255,240,97,.45) 30deg,transparent 40deg 110deg,rgba(255,166,255,.4) 120deg,transparent 130deg 200deg,rgba(52,139,255,.3) 210deg,transparent 220deg);animation:spin 9s linear infinite}
+.avstage img{position:relative}
+.itm{position:relative;padding:12px 6px}
+.itm img{width:64px;margin:0 auto 6px}
+.itm.eq{outline:3px solid var(--sky);background:var(--sky-l)}
+.itm.eq:after{content:"착용중";position:absolute;top:6px;right:6px;font-size:10px;font-weight:800;background:var(--sky);color:#fff;border-radius:99px;padding:2px 6px}
+.itm.lk img{filter:grayscale(1) brightness(1.1);opacity:.5}
+.wico{font-size:38px;margin-bottom:6px;animation:bob 2.4s ease-in-out infinite}
+
+/* ── 미션 ── */
+.mis.just .ck{animation:ckpop .7s cubic-bezier(.2,.8,.2,1.6)}
+.mis.just{animation:misglow 1.2s ease}
+@keyframes ckpop{0%{transform:scale(0) rotate(-90deg)}100%{transform:none}}
+@keyframes misglow{30%{background:#FFF7C2;border-radius:12px}}
+.chip.gold{background:linear-gradient(135deg,#FFE27A,#FFC21A);color:#7A4A00}
+
+/* ── 달성 이펙트 ── */
+.stk{position:absolute;pointer-events:none;will-change:transform,opacity;filter:drop-shadow(0 4px 6px rgba(6,25,77,.15))}
+.exppop{position:absolute;z-index:140;display:flex;align-items:center;gap:4px;transform:translate(-50%,-50%);pointer-events:none;background:linear-gradient(135deg,#FFF6B0,#FFD43B);color:#7A4A00;font-weight:900;font-size:15px;border-radius:99px;padding:5px 12px 5px 5px;box-shadow:0 8px 20px rgba(242,160,0,.35);animation:expup 1.5s cubic-bezier(.2,.8,.2,1) forwards;white-space:nowrap}
+.exppop img{width:28px;height:28px;object-fit:contain}
+@keyframes expup{0%{transform:translate(-50%,-30%) scale(.3);opacity:0}18%{transform:translate(-50%,-80%) scale(1.15);opacity:1}30%{transform:translate(-50%,-90%) scale(1)}80%{opacity:1}100%{transform:translate(-50%,-190%) scale(.9);opacity:0}}
+.peek{position:absolute;z-index:105;right:14px;bottom:calc(70px + var(--sb));display:flex;align-items:flex-end;pointer-events:none;animation:peek 2.3s cubic-bezier(.2,.8,.2,1.2) forwards}
+.peek img{width:96px;filter:drop-shadow(0 6px 10px rgba(6,25,77,.2))}
+.peek span{position:absolute;right:84px;bottom:66px;background:#fff;border-radius:16px 16px 4px 16px;padding:8px 12px;font-weight:800;font-size:13px;white-space:nowrap;box-shadow:var(--sh);color:var(--g900);animation:pop .4s .25s both}
+@keyframes peek{0%{transform:translateY(130%)}18%{transform:translateY(0) rotate(-4deg)}26%{transform:rotate(3deg)}34%,80%{transform:none}100%{transform:translateY(130%)}}
+
+/* 축하 오버레이: 궤도 스티커 + 배지 */
+.cele .herowrap{position:relative;width:240px;height:220px;margin:0 auto;display:grid;place-items:center}
+.cele .herowrap .hero{width:180px}
+.cele .orbit{position:absolute;inset:0;animation:spin 16s linear infinite}
+.cele .orbit img{position:absolute;left:50%;top:50%;width:46px;margin:-23px;transform:rotate(var(--a)) translateY(-118px) rotate(calc(-1 * var(--a)));animation:orbIn .6s cubic-bezier(.2,.8,.2,1.5) both;animation-delay:calc(.3s + var(--d))}
+@keyframes orbIn{from{transform:rotate(var(--a)) translateY(0) scale(0)}}
+.cele .cbadge{position:absolute;right:6px;bottom:4px;width:72px;animation:badgeIn .7s .6s cubic-bezier(.2,.8,.2,1.6) both;filter:drop-shadow(0 6px 12px rgba(242,160,0,.4))}
+@keyframes badgeIn{0%{transform:scale(0) rotate(-60deg)}100%{transform:rotate(-8deg)}}
+
+/* ── 배지 ── */
+.bdghead{background:linear-gradient(135deg,#FFF9D6,#FFEAF8)}
+.bdg button{padding:14px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;animation:pop .5s cubic-bezier(.2,.8,.2,1.4) both;animation-delay:calc(var(--i) * 70ms + .2s)}
+.bdg .bimg{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 40% 35%,#fff,#FFE9A8)}
+.bdg .bimg img{width:50px}
+.bdg .got .bimg{box-shadow:0 0 0 3px #FFD43B,0 6px 16px rgba(242,160,0,.35);animation:bob 2.6s ease-in-out infinite}
+.bdg .no .bimg{background:var(--g100)}
+.bdg .no .bimg img{filter:grayscale(1);opacity:.35}
+.bdg b{font-size:13px}
+
+/* ── 사건 단계 전환 ── */
+.stepin{animation:stepIn .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes stepIn{from{opacity:0;transform:translateX(30px)}}
+
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* ── 네이티브 제스처 ── */
+.ptr{position:absolute;left:0;right:0;height:0;display:grid;place-items:center;pointer-events:none;opacity:0;z-index:5;overflow:hidden}
+.ptr img{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(6,25,77,.18))}
+.ptr.spin img{animation:ptrspin .7s cubic-bezier(.4,.1,.4,1) infinite}
+@keyframes ptrspin{to{transform:rotate(360deg) scale(1)}}
+.sheet{touch-action:pan-y;will-change:transform}
+.pg{backface-visibility:hidden}
+/* 누를 때 살짝 어두워지는 네이티브 하이라이트 */
+.mrow:active,.mis:active,.noti:active,.it:active,.txi:active{background:rgba(19,21,37,.04)}
+.hdr .bk:active,.ibtn:active{opacity:.55}
+/* 스크롤 시 헤더 구분선 */
+.hdr,.topbar{transition:box-shadow .2s;z-index:3;background:inherit}
+.pg.scrolled .hdr,.pg.scrolled .topbar{box-shadow:0 1px 0 var(--g200)}
+.pg.dark.scrolled .hdr,.pg.dark.scrolled .topbar{box-shadow:0 1px 0 rgba(255,255,255,.08)}
+
+.cele .hero.hvid{width:200px;height:200px;object-fit:cover;border-radius:50%;box-shadow:0 0 0 6px #fff,0 12px 40px rgba(52,139,255,.35);display:block}

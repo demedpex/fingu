@@ -1,0 +1,14 @@
+.env
+*.env
+!.env.example
+node_modules/
+.DS_Store
+.neon
+.env.local
+# 생성용 원본·작업 파일 (용량 큼)
+tools/_gen/
+tools/_up/
+tools/_vid/
+tools/_photo/
+web/dist/
+*.log

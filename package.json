@@ -1,0 +1,23 @@
+{
+  "dependencies": {
+    "@neon/config": "^1.16.0",
+    "@neon/env": "^2.1.27",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "name": "fingoo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "python3 build.py",
+    "db:migrate": "node --env-file=.env.local db/migrate.mjs",
+    "start": "node --env-file=.env.local server/index.mjs",
+    "dev": "vite --config web/vite.config.js",
+    "build:web": "vite build --config web/vite.config.js"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4"
+  }
+}

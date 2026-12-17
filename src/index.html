@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>핀구 화면설계서</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="style.css">
+<style>
+.app>.scene{z-index:0}
+.app>.sb,.app>.hdr,.app>.body,.app>.foot,.app>.tabbar{position:relative;z-index:1}
+.app.dark .hdr{color:#fff}
+.top a{color:var(--g500);font-size:14px;font-weight:700;text-decoration:none;padding:8px 10px;border-radius:9px}
+.top a:hover{background:var(--g100);color:var(--g900)}
+.top nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:24px;align-items:center}
+.hero h1{font-size:40px;letter-spacing:-.04em;line-height:1.2}
+.hero .pg{display:flex;justify-content:center;gap:8px}
+.hero .pg img{width:150px}
+.grp h3{display:flex;align-items:center;gap:8px}
+.scs{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:28px 20px;margin-top:14px}
+.sc{cursor:zoom-in}
+.sc .mini{width:236px;height:510px;border-radius:34px;background:#0B0D17;padding:7px;box-shadow:0 10px 24px rgba(6,25,77,.14);transition:transform .2s;overflow:hidden}
+.sc:hover .mini{transform:translateY(-4px)}
+.sc .mini .scr{width:390px;height:844px;transform:scale(.5692);transform-origin:0 0;border-radius:48px;overflow:hidden;position:relative;background:var(--g50);pointer-events:none}
+.sc .meta{margin-top:12px;width:236px}
+.sc .meta code{font-size:11px;color:var(--sky);font-family:ui-monospace,monospace;font-weight:700}
+.sc .meta b{display:block;font-size:14px;margin:2px 0 6px}
+.sc .meta ol{padding-left:16px;font-size:12px;line-height:1.6;color:var(--g500)}
+.sw div{color:#fff}
+.sw .lt{color:var(--g900);border:1px solid var(--g200)}
+.type div{display:flex;align-items:baseline;gap:16px;padding:10px 0;border-bottom:1px solid var(--g100)}
+.type span{width:110px;font-size:12px;color:var(--g500);flex:none}
+.comp{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.viewer{position:fixed;inset:0;z-index:100;background:rgba(233,237,243,.96);display:none;align-items:center;justify-content:center;gap:40px;padding:20px}
+.viewer.on{display:flex}
+.viewer .side{width:320px;background:#fff;border-radius:20px;padding:22px}
+.viewer .side code{color:var(--sky);font-weight:700;font-size:12px}
+.viewer .side h3{font-size:22px;margin:6px 0 10px}
+.viewer .side ol{padding-left:18px;font-size:14px;line-height:1.75;color:var(--g700)}
+.viewer .nv{display:flex;gap:8px;margin-top:18px}
+.viewer .close{position:absolute;top:18px;right:24px;font-size:28px;color:var(--g500)}
+.legend{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:760px){
+  .hero{grid-template-columns:1fr}.hero h1{font-size:30px}.hero .pg img{width:100px}
+  .scs{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:20px 12px}
+  .sc .mini{width:160px;height:346px;border-radius:24px;padding:5px}
+  .sc .mini .scr{transform:scale(.3846);border-radius:50px}
+  .sc .meta{width:160px}.sc .meta ol{display:none}
+  .viewer{flex-direction:column;gap:12px;justify-content:flex-start;overflow:auto}
+  .viewer .phone{transform:scale(.8);transform-origin:top center;margin-bottom:-160px}
+  .viewer .side{width:100%}
+  .spec table{font-size:12px}
+  .spec th,.spec td{padding:8px 6px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img id="logo" alt=""><span>핀구 화면설계서</span></div>
+  <nav><a href="#ov">개요</a><a href="#demo">체험판</a><a href="#cover">커버리지</a><a href="#merge">병합 기준</a><a href="#ia">IA</a><a href="#flow">유저플로우</a><a href="#feat">기능 명세</a><a href="#ds">디자인 시스템</a><a href="#screens">화면 설계</a></nav>
+</header>
+<main class="spec" id="spec"></main>
+<div class="viewer" id="viewer"><button class="close" onclick="closeV()">✕</button><div class="phone"><div class="island"></div><div class="scr" id="vscr"></div></div><div class="side" id="vside"></div></div>
+<script>window.__ASSETS__=/*ASSETS*/null;</script>
+<script src="data.js"></script>
+<script src="screens.js"></script>
+<script src="screens2.js"></script>
+<script src="spec.js"></script>
+</body>
+</html>

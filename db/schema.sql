@@ -1,0 +1,508 @@
+-- ============================================================
+-- 핀구 체험판 DB 스키마 (PostgreSQL / Neon)
+-- 원칙
+--  · 인증 없음: users.id(uuid)를 기기(localStorage)에 저장해 식별
+--  · 실제 돈 없음: 모든 금액은 가상 머니(핀머니), 원 단위 integer
+--  · 시간: 실제 시간이 아닌 families.game_date(가상 날짜) 기준
+--  · 모든 사용자는 반드시 하나의 family에 속함 (가입 시 1인 가족 생성 → 연결 시 합류)
+-- ============================================================
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- ---------- 공통 타입 ----------
+DO $$ BEGIN
+  CREATE TYPE user_role      AS ENUM ('kid', 'parent');
+  CREATE TYPE age_band       AS ENUM ('elem_low', 'elem_high', 'middle');
+  CREATE TYPE relation_type  AS ENUM ('mom', 'dad', 'guardian');
+  CREATE TYPE req_status     AS ENUM ('pending', 'approved', 'rejected', 'canceled');
+  CREATE TYPE tx_type        AS ENUM ('start_bonus', 'link_bonus', 'topup', 'allowance_out', 'allowance_in',
+                                      'purchase', 'goal_deposit', 'goal_help', 'goal_refund', 'goal_help_refund',
+                                      'goal_purchase', 'stock_buy', 'stock_sell', 'reward');
+  CREATE TYPE need_want      AS ENUM ('need', 'want');
+  CREATE TYPE contract_status AS ENUM ('draft', 'sent', 'proposed', 'signed', 'ended');
+  CREATE TYPE pay_cycle      AS ENUM ('weekly', 'biweekly', 'monthly');
+  CREATE TYPE diary_type     AS ENUM ('spend', 'save', 'invest');
+  CREATE TYPE goal_with      AS ENUM ('parent', 'friend');
+  CREATE TYPE goal_status    AS ENUM ('requested', 'rejected', 'ready', 'active', 'success', 'fail', 'skipped', 'abandoned', 'purchased');
+  CREATE TYPE fish_mood      AS ENUM ('happy', 'worried', 'proud', 'meh');
+  CREATE TYPE quiz_kind      AS ENUM ('ox', 'choice', 'essay');
+  CREATE TYPE sub_status     AS ENUM ('trial', 'active', 'canceled');
+  CREATE TYPE item_kind      AS ENUM ('hat', 'glasses', 'prop', 'title');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- ============================================================
+-- 1. 가족 · 사용자 · 연결  (E-ONB, E-FAM, P-MOR-04)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS families (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name        text NOT NULL DEFAULT '우리 가족',
+  game_date   date NOT NULL DEFAULT '2026-05-16',      -- ⏱ 시간 여행 기준 날짜
+  is_demo     boolean NOT NULL DEFAULT false,          -- 체험용 자동 가족 여부
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  family_id    uuid NOT NULL REFERENCES families(id),
+  role         user_role NOT NULL,
+  nickname     varchar(12) NOT NULL,
+  avatar       varchar(40) NOT NULL DEFAULT 'p_main',  -- 캐릭터 에셋 키
+  age_band     age_band,                               -- 아이만
+  relation     relation_type,                          -- 부모만
+  call_name    varchar(12),                            -- 아이가 부르는 이름 (엄마/아빠)
+  is_owner     boolean NOT NULL DEFAULT false,         -- 대표 보호자
+  is_bot       boolean NOT NULL DEFAULT false,         -- 체험용 가족/친구(NPC)
+  friend_code  varchar(8) UNIQUE,                      -- 아이 친구 코드 (MJ-4821)
+  level        int NOT NULL DEFAULT 1,
+  exp          int NOT NULL DEFAULT 0,
+  title        varchar(30) NOT NULL DEFAULT '새내기 저축러',
+  settings     jsonb NOT NULL DEFAULT '{"notify":{"money":true,"diary":true,"friend":false},"sound":{"sfx":true,"bgm":true,"vibe":false}}',
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  CHECK ((role = 'kid' AND age_band IS NOT NULL) OR (role = 'parent' AND relation IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS users_family_idx ON users(family_id);
+
+-- 가족 코드 (6자리, 24시간 유효)
+CREATE TABLE IF NOT EXISTS invite_codes (
+  code        char(6) PRIMARY KEY,
+  family_id   uuid NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+  created_by  uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at  timestamptz NOT NULL DEFAULT now() + interval '24 hours',
+  used_at     timestamptz
+);
+
+-- 연결 요청 (아이 합류는 보호자 승인으로 확정)
+CREATE TABLE IF NOT EXISTS link_requests (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  code         char(6) NOT NULL REFERENCES invite_codes(code),
+  family_id    uuid NOT NULL REFERENCES families(id) ON DELETE CASCADE,   -- 합류할 가족
+  requester_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status       req_status NOT NULL DEFAULT 'pending',
+  decided_by   uuid REFERENCES users(id),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  decided_at   timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS link_req_pending_uq ON link_requests(requester_id) WHERE status = 'pending';
+
+-- ============================================================
+-- 2. 지갑 · 거래  (K-WAL, P-WAL)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS wallets (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id    uuid NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,  -- 아이: 핀구카드 / 부모: 가족 지갑
+  balance     int NOT NULL DEFAULT 0 CHECK (balance >= 0)                   -- 잔액 부족은 DB에서도 차단
+);
+
+CREATE TABLE IF NOT EXISTS transactions (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  wallet_id     uuid NOT NULL REFERENCES wallets(id) ON DELETE CASCADE,
+  type          tx_type NOT NULL,
+  amount        int NOT NULL,                 -- +입금 / -출금
+  balance_after int NOT NULL,
+  counterparty  uuid REFERENCES users(id),    -- 용돈 보낸/받은 상대
+  ref_table     varchar(20),                  -- purchases / goals / trades …
+  ref_id        uuid,
+  memo          varchar(60),
+  game_date     date NOT NULL,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS tx_wallet_date_idx ON transactions(wallet_id, game_date DESC);
+
+-- ============================================================
+-- 3. 핀구 마켓  (K-WAL-02~05)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS products (
+  id        serial PRIMARY KEY,
+  name      varchar(30) NOT NULL,
+  price     int NOT NULL CHECK (price > 0),
+  category  varchar(10) NOT NULL,             -- 간식 / 문구 / 놀이 / 편의점 / 게임 …
+  image     varchar(40) NOT NULL,
+  is_goal   boolean NOT NULL DEFAULT false,   -- 모으기 목표용 고가 상품
+  active    boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE IF NOT EXISTS purchases (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kid_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  product_id  int NOT NULL REFERENCES products(id),
+  price       int NOT NULL,
+  category    varchar(10) NOT NULL,
+  need_want   need_want NOT NULL,
+  place       varchar(30),                   -- 소비 내역 표시용 (CU 은평점 …)
+  game_date   date NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS purchases_kid_date_idx ON purchases(kid_id, game_date DESC);
+
+-- 부모 리액션(소비 내역 👍/🤔)
+CREATE TABLE IF NOT EXISTS purchase_reactions (
+  purchase_id uuid PRIMARY KEY REFERENCES purchases(id) ON DELETE CASCADE,
+  parent_id   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  emoji       varchar(4) NOT NULL
+);
+
+-- ============================================================
+-- 4. 용돈 계약  (K-HOM-03, K-CON-01, P-CON-01~02)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS contracts (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  family_id     uuid NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+  kid_id        uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status        contract_status NOT NULL DEFAULT 'draft',
+  version       int NOT NULL DEFAULT 1,
+  amount        int NOT NULL CHECK (amount > 0),
+  cycle         pay_cycle NOT NULL DEFAULT 'weekly',
+  pay_dow       smallint NOT NULL DEFAULT 1 CHECK (pay_dow BETWEEN 0 AND 6),  -- 0=일 1=월
+  rules         jsonb NOT NULL DEFAULT '[]',          -- ["용돈의 30%는 먼저 저축하기", …]
+  bonus_rule    jsonb,                                -- {"diary_weekly":5000}
+  auto_send     boolean NOT NULL DEFAULT true,
+  message       varchar(200),                         -- 수정 제안 이유
+  last_by       uuid REFERENCES users(id),            -- 마지막으로 수정/제출한 사람
+  kid_signed_at    timestamptz,
+  parent_signed_at timestamptz,
+  next_pay_date date,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS contract_active_uq ON contracts(kid_id) WHERE status <> 'ended';
+
+CREATE TABLE IF NOT EXISTS contract_versions (       -- 수정 제안 비교(전/후)용 스냅샷
+  contract_id uuid NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+  version     int NOT NULL,
+  snapshot    jsonb NOT NULL,
+  author_id   uuid NOT NULL REFERENCES users(id),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (contract_id, version)
+);
+
+-- ============================================================
+-- 5. 일기  (K-DIA, P-DIA-01)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS diaries (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kid_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type        diary_type NOT NULL,
+  period_start date NOT NULL,                 -- 해당 주 월요일 (투자일기는 사건 날짜)
+  summary     jsonb NOT NULL DEFAULT '{}',    -- 작성 시점 집계 스냅샷 (총액·카테고리 비율 등)
+  answers     jsonb NOT NULL DEFAULT '{}',    -- {"q1":"…","q2":"…"}
+  mood        fish_mood,
+  ref_id      uuid,                           -- 투자일기 → detective_notes.id
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (kid_id, type, period_start)
+);
+
+CREATE TABLE IF NOT EXISTS diary_reactions (
+  diary_id    uuid NOT NULL REFERENCES diaries(id) ON DELETE CASCADE,
+  parent_id   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  emoji       varchar(4) NOT NULL,
+  comment     varchar(100),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (diary_id, parent_id)
+);
+
+-- ============================================================
+-- 6. 모으기  (K-MOA, P-MOA)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS goal_rooms (                 -- 친구 모으기 방
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name        varchar(30) NOT NULL,
+  category    varchar(10) NOT NULL,
+  target      int NOT NULL CHECK (target > 0),
+  max_members smallint NOT NULL DEFAULT 6,
+  period_days smallint NOT NULL,
+  is_open     boolean NOT NULL DEFAULT true,          -- 친구 방 둘러보기 노출
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS goals (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kid_id        uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  family_id     uuid NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+  with_type     goal_with NOT NULL,
+  room_id       uuid REFERENCES goal_rooms(id) ON DELETE SET NULL,
+  product_id    int REFERENCES products(id),           -- 성공 후 사기(K-MOA-25)
+  name          varchar(30) NOT NULL,
+  category      varchar(10) NOT NULL,
+  icon          varchar(40) NOT NULL,
+  target        int NOT NULL CHECK (target > 0),
+  help_amount   int NOT NULL DEFAULT 0 CHECK (help_amount >= 0),   -- 부모 지원금
+  saved         int NOT NULL DEFAULT 0 CHECK (saved >= 0),         -- 아이가 넣은 돈 누계
+  start_date    date NOT NULL,
+  end_date      date NOT NULL,
+  status        goal_status NOT NULL DEFAULT 'requested',
+  reject_reason varchar(30),
+  reject_message varchar(200),
+  pending_change jsonb,                                  -- 연장/금액 변경 요청 (부모 승인 대기)
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  CHECK (end_date > start_date)
+);
+CREATE INDEX IF NOT EXISTS goals_kid_status_idx ON goals(kid_id, status);
+
+CREATE TABLE IF NOT EXISTS goal_deposits (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  goal_id     uuid NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount      int NOT NULL,                   -- +넣기 / -반환
+  kind        varchar(10) NOT NULL CHECK (kind IN ('own', 'help', 'refund')),
+  game_date   date NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS cheer_cards (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  goal_id     uuid NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+  from_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sticker     varchar(40) NOT NULL,
+  message     varchar(100) NOT NULL,
+  read_at     timestamptz,                     -- 카드 뒤집기
+  game_date   date NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS reflections (           -- 함께 돌아보기 (아이 · 부모 각각)
+  goal_id     uuid NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  mood        fish_mood NOT NULL,
+  answers     jsonb NOT NULL DEFAULT '{}',
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (goal_id, user_id)
+);
+
+-- ============================================================
+-- 7. 친구  (K-FRD)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS friendships (
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  friend_id   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, friend_id),
+  CHECK (user_id <> friend_id)
+);   -- 양방향 2행으로 저장
+
+-- ============================================================
+-- 8. 핀구탐정 (주식)  (K-STK)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS companies (
+  id          serial PRIMARY KEY,
+  name        varchar(20) NOT NULL,
+  image       varchar(40) NOT NULL,
+  info        jsonb NOT NULL DEFAULT '{}',      -- 회사 소개 · 재무 · 3개월 가격
+  base_price  int NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS stock_cases (           -- 사건
+  id          serial PRIMARY KEY,
+  seq         smallint NOT NULL UNIQUE,          -- 진행 순서
+  title       varchar(40) NOT NULL,
+  news        text NOT NULL,
+  clues       jsonb NOT NULL,                    -- [{key:'subst', title:'대체재', body:'…', quiz:{…}}]
+  bonus_quiz  jsonb,
+  results     jsonb NOT NULL                     -- {"<company_id>": 20, "<company_id>": -3}  D+1 등락률(%)
+);
+-- 사건의 후보 회사
+CREATE TABLE IF NOT EXISTS case_companies (
+  case_id     int NOT NULL REFERENCES stock_cases(id) ON DELETE CASCADE,
+  company_id  int NOT NULL REFERENCES companies(id),
+  PRIMARY KEY (case_id, company_id)
+);
+
+CREATE TABLE IF NOT EXISTS stock_holdings (
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  company_id  int NOT NULL REFERENCES companies(id),
+  qty         int NOT NULL CHECK (qty >= 0),
+  avg_price   int NOT NULL,
+  PRIMARY KEY (user_id, company_id)
+);
+
+CREATE TABLE IF NOT EXISTS trades (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  company_id  int NOT NULL REFERENCES companies(id),
+  case_id     int REFERENCES stock_cases(id),
+  side        varchar(4) NOT NULL CHECK (side IN ('buy', 'sell')),
+  qty         int NOT NULL CHECK (qty > 0),
+  price       int NOT NULL,
+  game_date   date NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS detective_notes (       -- 탐정노트 + 결과
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  case_id     int NOT NULL REFERENCES stock_cases(id),
+  company_id  int NOT NULL REFERENCES companies(id),
+  prediction  varchar(4) NOT NULL CHECK (prediction IN ('up', 'down')),
+  reason      varchar(200),
+  clues_used  text[] NOT NULL DEFAULT '{}',
+  progress    jsonb NOT NULL DEFAULT '{}',        -- 스텝 진행 상태 (단서 획득 · 퀴즈 결과)
+  submitted_on date NOT NULL,
+  result_on   date,                               -- submitted_on + 1 (⏱ 하루 넘기기 후 공개)
+  result_pct  numeric(5, 1),
+  success     boolean,
+  UNIQUE (user_id, case_id)
+);
+
+-- ============================================================
+-- 9. 퀴즈  (K-QIZ)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS quizzes (
+  id          serial PRIMARY KEY,
+  month       char(7) NOT NULL,                    -- '2026-05' 퀴즈판
+  tile        smallint NOT NULL,                   -- 퀴즈판 칸 번호
+  category    varchar(10) NOT NULL,
+  kind        quiz_kind NOT NULL,
+  question    text NOT NULL,
+  options     jsonb,                               -- 객관식 보기
+  answer      text NOT NULL,                       -- 서술형은 모범답안
+  explanation text NOT NULL,
+  exp         smallint NOT NULL DEFAULT 30,
+  UNIQUE (month, tile)
+);
+
+CREATE TABLE IF NOT EXISTS quiz_answers (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  quiz_id     int NOT NULL REFERENCES quizzes(id),
+  answer      text NOT NULL,
+  correct     boolean NOT NULL,
+  in_review   boolean NOT NULL DEFAULT false,      -- 오답 → 복습 목록
+  game_date   date NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS quiz_ans_user_idx ON quiz_answers(user_id, quiz_id);
+
+-- ============================================================
+-- 10. 프리미엄 레포트 · 구독  (P-RPT, P-MOR-03)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS reports (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kid_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  month       char(7) NOT NULL,
+  data        jsonb NOT NULL,                       -- 인사이트·전문가 피드백·분석·대화 가이드·성장 지도
+  opened_at   timestamptz,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (kid_id, month)
+);
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+  family_id   uuid PRIMARY KEY REFERENCES families(id) ON DELETE CASCADE,
+  status      sub_status NOT NULL DEFAULT 'trial',
+  price       int NOT NULL DEFAULT 9900,
+  next_bill_date date,
+  canceled_at timestamptz
+);
+
+-- ============================================================
+-- 11. 성장 · 동기  (E-SYS-02, K-MOR-02, K-HOM-05)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS exp_events (
+  id          bigserial PRIMARY KEY,
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  source      varchar(20) NOT NULL,                 -- diary / quiz / stock / goal / mission / attendance
+  amount      int NOT NULL,
+  game_date   date NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS exp_user_date_idx ON exp_events(user_id, game_date);
+
+CREATE TABLE IF NOT EXISTS levels (                 -- 레벨 테이블 (보상 포함)
+  level       int PRIMARY KEY,
+  need_exp    int NOT NULL,                         -- 누적 exp
+  title       varchar(30),
+  reward_item int
+);
+
+CREATE TABLE IF NOT EXISTS items (
+  id          serial PRIMARY KEY,
+  kind        item_kind NOT NULL,
+  name        varchar(20) NOT NULL,
+  asset       varchar(40) NOT NULL,
+  unlock_level int NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS user_items (
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  item_id     int NOT NULL REFERENCES items(id),
+  equipped    boolean NOT NULL DEFAULT false,
+  acquired_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, item_id)
+);
+
+CREATE TABLE IF NOT EXISTS daily_missions (
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  game_date   date NOT NULL,
+  mission_key varchar(20) NOT NULL,                 -- quiz_1 / buy_need / goal_deposit_1000 …
+  done_at     timestamptz,
+  PRIMARY KEY (user_id, game_date, mission_key)
+);
+
+CREATE TABLE IF NOT EXISTS attendance (
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  game_date   date NOT NULL,
+  PRIMARY KEY (user_id, game_date)
+);
+
+-- ============================================================
+-- 12. 시스템 · 체험  (E-SYS)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS notifications (
+  id          bigserial PRIMARY KEY,
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type        varchar(20) NOT NULL,                 -- allowance / stock_result / cheer / diary_due / level_up / link_request …
+  title       varchar(60) NOT NULL,
+  body        varchar(120),
+  link        varchar(40),                          -- 이동할 화면 ID (K-WAL-01 …)
+  ref_id      uuid,
+  read_at     timestamptz,
+  game_date   date NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS noti_user_unread_idx ON notifications(user_id, read_at, id DESC);
+
+CREATE TABLE IF NOT EXISTS time_jumps (                -- ⏱ 시간 여행 기록 → 결과 요약(E-SYS-04)
+  id          bigserial PRIMARY KEY,
+  family_id   uuid NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+  from_date   date NOT NULL,
+  to_date     date NOT NULL,
+  events      jsonb NOT NULL DEFAULT '[]',
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS demo_missions (             -- 체험 미션 체크리스트 (E-SYS-08)
+  family_id   uuid NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+  mission_key varchar(20) NOT NULL,
+  done_at     timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (family_id, mission_key)
+);
+
+-- ---------- 체험 계정 (아이디·비밀번호만, 개인정보 없음) ----------
+ALTER TABLE users ADD COLUMN IF NOT EXISTS login_id varchar(16);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS pw_hash text;
+CREATE UNIQUE INDEX IF NOT EXISTS users_login_uq ON users (login_id) WHERE login_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS users_nick_uq ON users (lower(nickname)) WHERE NOT is_bot;
+
+ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS hint text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS mock_balance int NOT NULL DEFAULT 0 CHECK (mock_balance >= 0);
+-- 모의투자금 충전 요청 (투자 일기 필수)
+CREATE TABLE IF NOT EXISTS mock_requests (
+  id          bigserial PRIMARY KEY,
+  kid_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  family_id   uuid NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+  amount      int NOT NULL CHECK (amount > 0),
+  feeling     varchar(300) NOT NULL,
+  plan        varchar(200) NOT NULL,
+  status      varchar(10) NOT NULL DEFAULT 'pending',   -- pending / approved
+  charged     int,
+  decided_by  uuid REFERENCES users(id) ON DELETE SET NULL,
+  game_date   date NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS mock_req_kid_idx ON mock_requests(kid_id, id DESC);
+-- 주식 탐정은 보호자가 허락해야 시작 (start: 처음 허락 요청, refill: 다 잃었을 때 투자 일기와 함께 요청)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS stock_ok boolean NOT NULL DEFAULT false;
+ALTER TABLE mock_requests ADD COLUMN IF NOT EXISTS kind varchar(10) NOT NULL DEFAULT 'refill';
+-- 아이디 검색으로 연결: join(가족에 들어가고 싶어요, 보호자 승인) / invite(보호자가 초대, 아이 수락)
+ALTER TABLE link_requests ALTER COLUMN code DROP NOT NULL;
+ALTER TABLE link_requests ADD COLUMN IF NOT EXISTS kind varchar(10) NOT NULL DEFAULT 'join';
+ALTER TABLE link_requests ADD COLUMN IF NOT EXISTS invited_by uuid REFERENCES users(id) ON DELETE CASCADE;
+DROP INDEX IF EXISTS link_req_pending_uq;
+CREATE UNIQUE INDEX IF NOT EXISTS link_req_pending_uq2 ON link_requests(requester_id, family_id) WHERE status = 'pending';
