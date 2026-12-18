@@ -1,6 +1,6 @@
 // 공통 컴포넌트
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { A, V, won, md, dw, cx, useMe, isKid } from './core';
+import { A, V, won, pp, md, dw, cx, useMe, isKid } from './core';
 import { go, back } from './nav';
 import { uiStore } from './ui';
 
@@ -201,10 +201,10 @@ export function LvProgress({ L, reward = true }) {
   const r = L.reward;
   return (
     <div className="lvp">
-      <div className="lvp-t"><span>{max ? <b>최고 레벨이에요!</b> : <>경험치 <b>{won(left)}</b>만 더 모으면 <b>Lv.{L.level + 1}</b>!</>}</span><em>{Math.floor(pct)}%</em></div>
+      <div className="lvp-t"><span>{max ? <b>최고 레벨이에요!</b> : <><b>Lv.{L.level + 1}</b>까지 경험치 <b>{won(left)}</b> 남았어요!</>}</span><em>{Math.floor(pct)}%</em></div>
       <div className="expbar mt8"><Grow pct={pct} /></div>
       {reward && (r
-        ? <div className="lvp-r"><Img n={r.asset} /><span><b>Lv.{r.level}</b>이 되면 <b>{r.name}</b> 아이템을 받아요!</span></div>
+        ? <div className="lvp-r"><Img n={r.asset} /><span><b>Lv.{r.level}</b>{pp(r.level, '이', '가')} 되면 <b>{r.name}</b> 아이템을 받아요!</span></div>
         : <div className="lvp-r none"><span>모든 아이템을 다 모았어요! 멋져요</span></div>)}
       {reward && <div className="lvp-h">퀴즈 · 저금 · 소비일기로 경험치를 모아 레벨을 올려요</div>}
     </div>

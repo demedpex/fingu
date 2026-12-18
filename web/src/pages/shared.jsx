@@ -1,6 +1,6 @@
 // 공통 화면: 온보딩 · 시간여행 · 알림 · 가족 · 계약 · 아이템 · 더보기 · 일기
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, setUid, loadMe, useMe, ME, isKid, curKid, useCurKid, won, md, dw, DOW, sleep, haptic, cx, refresh, useData, run } from '../lib/core';
+import { api, setUid, loadMe, useMe, ME, isKid, curKid, useCurKid, won, pp, md, dw, DOW, sleep, haptic, cx, refresh, useData, run } from '../lib/core';
 import { go, back } from '../lib/nav';
 import { sheet, closeSheet, toast, celebrate, busyCele, confirmBox, numpadSheet, flipDate, setWarp, uiStore } from '../lib/ui';
 import { Img, Ico, Vid, Hdr, TopBar, Say, Empty, Chev, Count, Skel, Screen, Bar, LvProgress, actions } from '../lib/kit';
@@ -338,8 +338,8 @@ function Family() {
   })();
   const cancel = (id) => run(async () => { await api(`/family/invites/${id}/cancel`, {}); toast('초대를 취소했어요'); refresh(); })();
   const unlink = (m) => run(async () => {
-    if (!(await confirmBox(`${m.nickname}와(과) 연결을 끊을까요?`, '진행 중인 모으기는 그만두고\n모은 돈은 아이에게, 지원금은 보호자에게 돌아가요\n용돈 계약과 주식 탐정 허락도 끝나요', '연결 끊기', 'p_sad'))) return;
-    await api('/family/unlink', { userId: m.id }); toast(`${m.nickname}와(과) 연결을 끊었어요`); await loadMe(); refresh();
+    if (!(await confirmBox(`${m.nickname}${pp(m.nickname, '과', '와')} 연결을 끊을까요?`, '진행 중인 모으기는 그만두고\n모은 돈은 아이에게, 지원금은 보호자에게 돌아가요\n용돈 계약과 주식 탐정 허락도 끝나요', '연결 끊기', 'p_sad'))) return;
+    await api('/family/unlink', { userId: m.id }); toast(`${m.nickname}${pp(m.nickname, '과', '와')} 연결을 끊었어요`); await loadMe(); refresh();
   })();
   if (!f || !me) return <Screen h={<Hdr t="가족 연결" />}><Skel /></Screen>;
   const Ava = ({ m }) => <div className="av" style={{ width: 44, height: 44, background: m.role === 'kid' ? 'var(--sky-l)' : '#FFF3D6' }}><Img n={m.avatar} /></div>;
@@ -402,7 +402,7 @@ function ContractBody() {
     return (
       <Screen h={<Hdr t={c ? '계약서 수정' : '용돈 계약서 만들기'} />} foot={<button className="btn shine" onClick={save}>{kidMe ? '보호자에게 제안하기' : '아이에게 보내기'}</button>}>
         <div className="pad stg">
-          <Say img={kidMe ? 'p_think' : 'p_hug'}>{kidMe ? '용돈을 얼마나, 언제 받을지 제안해봐! 보호자가 서명하면 계약 완료!' : `${kid.nickname}와(과) 용돈 약속을 정해보세요. 아이가 서명하면 자동으로 지급돼요.`}</Say>
+          <Say img={kidMe ? 'p_think' : 'p_hug'}>{kidMe ? '용돈을 얼마나, 언제 받을지 제안해봐! 보호자가 서명하면 계약 완료!' : `${kid.nickname}${pp(kid.nickname, '과', '와')} 용돈 약속을 정해보세요. 아이가 서명하면 자동으로 지급돼요.`}</Say>
           <div className="card mt16 tap" onClick={amt}><div className="cap">용돈 금액</div><div className="between mt4"><b style={{ fontSize: 26 }}><Count n={cf.amount} id="ctramt" />원</b><span className="chip bl">변경</span></div></div>
           <div className="cap mt16" style={{ fontWeight: 700 }}>주기</div><div className="seg mt8">{Object.entries(CYC).map(([k, l]) => <button key={k} className={cf.cycle === k ? 'on' : ''} onClick={() => set({ cycle: k })}>{l}</button>)}</div>
           <div className="cap mt16" style={{ fontWeight: 700 }}>받는 요일</div><div className="chips mt8">{DOW.map((d2, i) => <button key={i} className={cx('chip', cf.payDow === i && 'sel')} onClick={() => set({ payDow: i })}>{d2}</button>)}</div>
@@ -435,7 +435,7 @@ function Items() {
   if (!items || !me) return <Screen h={<Hdr t="캐릭터 꾸미기" />}><Skel /></Screen>;
   const av = items.filter((i) => i.kind !== 'title'), ti = items.filter((i) => i.kind === 'title');
   const equip = (i, e) => run(async () => {
-    if (!i.unlocked) { shake(e.currentTarget); return toast(`Lv.${i.unlock_level}이 되면 받을 수 있어요! 경험치를 더 모아 봐요`, 'r_lvup'); }
+    if (!i.unlocked) { shake(e.currentTarget); return toast(`Lv.${i.unlock_level}${pp(i.unlock_level, '이', '가')} 되면 받을 수 있어요! 경험치를 더 모아 봐요`, 'r_lvup'); }
     const p = rel(e.currentTarget);
     await api('/items/equip', { itemId: i.id });
     stickerBurst(p, ['r_sparkle', 'r_crown', 'e_cool'], 7); setPv((x) => x + 1);
@@ -521,8 +521,9 @@ function DiaryBody() {
   const total = d.items.reduce((a, b) => a + b.price, 0), need = d.items.filter((i) => i.need_want === 'need').reduce((a, b) => a + b.price, 0);
   const days = Array.from({ length: 7 }, (_, i) => addDays(d.weekStart, i));
   const write = kidMe && !d.written;
+  const W = d.weekEnd < (ME()?.family.gameDate || d.weekEnd) ? '지난주' : '이번 주'; // 이번 주 소비가 없으면 지난주 일기를 써요
   const save = run(async () => {
-    if (!f.mood) return toast('이번 주 기분을 골라줘!', 'f_worried');
+    if (!f.mood) return toast(`${W} 기분을 골라줘!`, 'f_worried');
     const r = await api('/diary', { mood: f.mood, answers: { q1: f.q1, q2: f.q2 } });
     setF({ mood: null, q1: '', q2: '' });
     await gotExp(r.exp, saveBtn.current);
@@ -536,7 +537,7 @@ function DiaryBody() {
     stickerBurst(p, [EMO_IMG[e], 'r_sparkle'], 5); e === '❤️' ? hearts(p, 6) : sparks(p.x, p.y);
     setTimeout(refresh, 500);
   })();
-  const tabs = kidMe ? ['이번 주', '일기 쓰기', `지난 일기 ${d.diaries.length}`] : ['이번 주', `지난 일기 ${d.diaries.length}`];
+  const tabs = kidMe ? [W, '일기 쓰기', `지난 일기 ${d.diaries.length}`] : [W, `지난 일기 ${d.diaries.length}`];
   const T = Math.min(tab, tabs.length - 1), key = kidMe ? ['week', 'write', 'past'][T] : ['week', 'past'][T];
   const setT = (i) => { haptic(6); DT.tab = i; setTab(i); };
   const pane = {
@@ -544,18 +545,18 @@ function DiaryBody() {
       <div className="card dw-sum">
         <div className="between"><b className="h3">{md(d.weekStart)} ~ {md(d.weekEnd)}</b><span className="chip bl">{d.items.length}건</span></div>
         <div className="wk mt16">{days.map((x, i) => <div key={x} className={d.items.some((it) => it.game_date === x) ? 'has' : ''} style={{ animationDelay: i * 60 + 'ms' }}>{DOW[(i + 1) % 7]}</div>)}</div>
-        <div className="dw-total"><span>이번 주 쓴 돈</span><b><Count n={total} />원</b></div>
+        <div className="dw-total"><span>{W} 쓴 돈</span><b><Count n={total} />원</b></div>
         {total > 0 && <><div className="hbar mt12"><HB w={need / total * 100} c="var(--sky)" /><HB w={(total - need) / total * 100} c="var(--orange)" /></div><div className="between dw-leg mt8"><span><i style={{ background: 'var(--sky)' }} />필요해 {won(need)}원</span><span><i style={{ background: 'var(--orange)' }} />갖고 싶어 {won(total - need)}원</span></div></>}
       </div>
-      <div className="h3 mt24">이번 주 쓴 내역</div>
-      <div className="card mt12 list" style={{ padding: '4px 18px' }}>{d.items.length ? d.items.map((it, i) => <div key={i} className="it"><div className="ico"><Img n={it.image} /></div><div className="grow"><b style={{ fontSize: 15 }}>{it.name}</b><div className="cap">{md(it.game_date)}<i className="sep" />{it.need_want === 'need' ? '필요해' : '갖고 싶어'}</div></div><b>-{won(it.price)}</b></div>) : <div className="cap center" style={{ padding: 20 }}>이번 주에는 아직 쓴 돈이 없어요</div>}</div>
-      {write && <button className="btn big mt20" onClick={() => setT(1)}>이번 주 일기 쓰러 가기</button>}
+      <div className="h3 mt24">{W} 쓴 내역</div>
+      <div className="card mt12 list" style={{ padding: '4px 18px' }}>{d.items.length ? d.items.map((it, i) => <div key={i} className="it"><div className="ico"><Img n={it.image} /></div><div className="grow"><b style={{ fontSize: 15 }}>{it.name}</b><div className="cap">{md(it.game_date)}<i className="sep" />{it.need_want === 'need' ? '필요해' : '갖고 싶어'}</div></div><b>-{won(it.price)}</b></div>) : <div className="cap center" style={{ padding: 20 }}>{W}에는 아직 쓴 돈이 없어요</div>}</div>
+      {write && <button className="btn big mt20" onClick={() => setT(1)}>{W} 일기 쓰러 가기</button>}
     </>),
     write: write ? (<>
-      <div className="dw-q">이번 주 기분은 어땠어?</div>
+      <div className="dw-q">{W} 기분은 어땠어?</div>
       <div className="fish mt16">{MOODS.map(([k, l, im]) => <button key={k} className={f.mood === k ? 'sel' : ''} onClick={(e) => { setF({ ...f, mood: k }); const p = rel(e.currentTarget); sparks(p.x, p.y, 8); }}><Img n={im} />{l}</button>)}</div>
       {DQ.map(([k, q]) => <div key={k} className="qbox mt16"><div className="q">{q}</div><textarea rows={3} maxLength={300} placeholder="자유롭게 적어봐" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></div>)}
-    </>) : (<div className="center" style={{ paddingTop: 30 }}><Img n="p_book" className="bob" style={{ width: 140, margin: '0 auto' }} /><div className="h2 mt16">이번 주 일기는<br />다 썼어!</div><div className="sub mt8">시계 버튼으로 시간 여행을 하면<br />다음 주 일기를 쓸 수 있어요</div></div>),
+    </>) : (<div className="center" style={{ paddingTop: 30 }}><Img n="p_book" className="bob" style={{ width: 140, margin: '0 auto' }} /><div className="h2 mt16">{W} 일기는<br />다 썼어!</div><div className="sub mt8">시계 버튼으로 시간 여행을 하면<br />다음 주 일기를 쓸 수 있어요</div></div>),
     past: d.diaries.length ? d.diaries.map((x) => (
       <div key={x.id} className="card mt12 dw-past"><div className="row"><Img n={(MOODS.find((m) => m[0] === x.mood) || MOODS[3])[2]} style={{ width: 52 }} /><div className="grow"><b style={{ fontSize: 17 }}>{md(x.period_start)} 주</b><div className="cap">{won(x.summary.total || 0)}원<i className="sep" />{x.summary.count || 0}건<i className="sep" />{(MOODS.find((m) => m[0] === x.mood) || MOODS[3])[1]}</div></div></div>
         {Object.entries(x.answers || {}).filter(([, v]) => v).map(([k, v]) => <div key={k} className="dw-a"><span>{(DQ.find((q) => q[0] === k) || [0, k])[1]}</span><p>{v}</p></div>)}

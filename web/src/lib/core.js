@@ -3,6 +3,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 
 export const A = (n) => (n?.startsWith('up_') ? '/api/media/' + n.slice(3) : '/assets/' + n + (n.startsWith('bg_') ? '.jpg' : '.webp'));
 export const V = (n) => '/assets/' + n + '.mp4';
+// 받침에 맞는 조사: pp('Lv.5', '이', '가') → '가'
+export const pp = (w, a, b) => { const ch = String(w ?? '').trim().slice(-1), c = ch.charCodeAt(0); const has = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 !== 0 : /[0-9]/.test(ch) ? '013678'.includes(ch) : /[lmnr]/i.test(ch); return has ? a : b; };
 export const won = (n) => (n < 0 ? '-' : '') + Math.abs(Math.round(n || 0)).toLocaleString('ko-KR');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const md = (d) => { const [, m, dd] = String(d).split('-'); return `${+m}월 ${+dd}일`; };

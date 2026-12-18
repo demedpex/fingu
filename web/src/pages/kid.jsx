@@ -1,6 +1,6 @@
 // 아이 화면: 홈 · 지갑 · 마켓 · 모으기 · 핀구탐정 · 퀴즈 · 더보기
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { api, useMe, ME, isKid, won, md, dw, dday, sleep, haptic, cx, refresh, useData, run, statusLabel } from '../lib/core';
+import { api, useMe, ME, isKid, won, pp, md, dw, dday, sleep, haptic, cx, refresh, useData, run, statusLabel } from '../lib/core';
 import { go, back } from '../lib/nav';
 import { sheet, closeSheet, toast, celebrate, confirmBox, numpadSheet, pickSheet, hintBox } from '../lib/ui';
 import { Img, Hdr, TopBar, Say, Empty, Chev, Count, Skel, Screen, Bar, Grow, Jar, TypeWriter, Ico, LvProgress, actions } from '../lib/kit';
@@ -119,7 +119,7 @@ function KHome() {
   });
   if (!me || !d) return <Screen h={<TopBar />}><Skel /></Screen>;
   const [quiz, goals, ct] = d;
-  const todo = quiz.filter((q) => !q.correct), act = goals.filter((g) => g.status === 'active');
+  const todo = quiz.filter((q) => !q.correct), act = goals.filter((g) => ['active', 'requested', 'success'].includes(g.status));
   return (
     <Screen h={<TopBar />}>
       <div className="pad stg home">
@@ -431,7 +431,7 @@ const reflect = (id) => sheet(({ close }) => {
 async function askStart() {
   if (!(await confirmBox('보호자에게 허락 받을까?', '보호자가 허락하고 모의투자금을 주면\n주식 탐정을 시작할 수 있어요', '허락 요청하기', 'p_det_mag'))) return;
   const r = await api('/stock/ask', {});
-  if (r.auto) { await celebrate({ img: 'p_det_mag', kind: 'love', title: '주식 탐정 시작!', sub: `${r.from}(이)가 허락하고\n모의투자금 ${won(r.amount)}원을 줬어요`, btn: '수사 시작' }); refresh(); }
+  if (r.auto) { await celebrate({ img: 'p_det_mag', kind: 'love', title: '주식 탐정 시작!', sub: `${r.from}${pp(r.from, '이', '가')} 허락하고\n모의투자금 ${won(r.amount)}원을 줬어요`, btn: '수사 시작' }); refresh(); }
   else { toast('보호자에게 허락을 요청했어요', 'i_letter'); refresh(); }
 }
 const AMTS = [10000, 30000, 50000];
@@ -440,7 +440,7 @@ const askRefill = () => sheet(({ close }) => {
   const ok = a.feeling.trim().length >= 10 && a.plan.trim().length >= 5;
   const send = run(async () => {
     const r = await api('/stock/ask', a); close();
-    if (r.auto) { await celebrate({ img: 'p_det_mag', kind: 'love', title: '다시 채웠어요!', sub: `${r.from}(이)가 일기를 읽고\n모의투자금 ${won(r.amount)}원을 줬어요`, btn: '좋아요' }); }
+    if (r.auto) { await celebrate({ img: 'p_det_mag', kind: 'love', title: '다시 채웠어요!', sub: `${r.from}${pp(r.from, '이', '가')} 일기를 읽고\n모의투자금 ${won(r.amount)}원을 줬어요`, btn: '좋아요' }); }
     else toast('보호자에게 일기와 요청을 보냈어요', 'i_letter');
     refresh();
   });
@@ -487,11 +487,11 @@ const STAB = {};
 const diff = (lv) => (lv <= 3 ? ['쉬움', 1] : lv <= 6 ? ['보통', 2] : ['어려움', 3]);
 function CaseRow({ c, s }) {
   const n = c.note, noPerm = !s.allowed, lvLock = s.level < c.unlock_level, lock = !n && (noPerm || lvLock);
-  const st = !n ? (noPerm ? '보호자가 허락하면 열려요' : lvLock ? `Lv.${c.unlock_level}이 되면 열려요` : '아직 수사 전이에요') : !c.closed ? `${c.notes.length}곳 추리 중 · ${md(n.result_on)}에 결과${c.notes.length < c.companies.length ? ' · 더 추리할 수 있어요' : ''}` : c.notes.some((x) => x.success) ? `${c.notes.length}곳 중 ${c.notes.filter((x) => x.success).length}곳 추리 성공` : '추리가 빗나갔어요';
+  const st = !n ? (noPerm ? (lvLock ? `보호자 허락 + Lv.${c.unlock_level}${pp(c.unlock_level, '이', '가')} 되면 열려요` : '보호자가 허락하면 열려요') : lvLock ? `Lv.${c.unlock_level}${pp(c.unlock_level, '이', '가')} 되면 열려요` : '아직 수사 전이에요') : !c.closed ? `${c.notes.length}곳 추리 중 · ${md(n.result_on)}에 결과${c.notes.length < c.companies.length ? ' · 더 추리할 수 있어요' : ''}` : c.notes.some((x) => x.success) ? `${c.notes.length}곳 중 ${c.notes.filter((x) => x.success).length}곳 추리 성공` : '추리가 빗나갔어요';
   const [dl, dn] = diff(c.unlock_level);
   const tap = () => {
     if (!lock) return go('case', { id: c.id });
-    if (lvLock && !noPerm) return toast(`Lv.${c.unlock_level}이 되면 열려요! 경험치를 더 모아 봐요`, 'i_lock');
+    if (lvLock && !noPerm) return toast(`Lv.${c.unlock_level}${pp(c.unlock_level, '이', '가')} 되면 열려요! 경험치를 더 모아 봐요`, 'i_lock');
     if (!s.pending) return lockPop(s);
     confirmBox('허락을 기다리고 있어요', '보호자가 허락하고 투자금을 주면\n사건이 열려요', '다시 알리기', 'i_wait').then((ok) => ok && run(async () => { await api('/stock/nudge', {}); toast('보호자에게 다시 알렸어요', 'i_letter'); })());
   };
@@ -511,7 +511,7 @@ function KCases() {
   return (
     <Screen h={H}>
       <div className="pad stg">
-        <div className="dkcard cshd"><Img n="p_det_mag" className="bob" /><div className="grow"><span className="mockb">지금 Lv.{s.level}</span><div className="h2 mt4">해결한 사건 {solved.length}/{s.cases.length}</div><div className="cap mt4">레벨이 오를수록 더 어려운 사건이 열려요</div></div></div>
+        <div className="dkcard cshd"><Img n="p_det_mag" className="bob" /><div className="grow"><span className="mockb">지금 Lv.{s.level}</span><div className="h2 mt4">해결한 사건 {s.cases.filter((c) => c.closed).length}/{s.cases.length}</div><div className="cap mt4">레벨이 오를수록 더 어려운 사건이 열려요</div></div></div>
         {G.map(([t, d, a, b], gi) => (
           <div key={t}><div className="cgh mt24"><span className={cx('dfc', 'd' + (gi + 1))}>{t} {'★'.repeat(gi + 1)}</span><span className="cap">{d}</span></div>
             {s.cases.filter((c) => c.unlock_level >= a && c.unlock_level <= b).map((c) => <CaseRow key={c.id} c={c} s={s} />)}</div>))}
@@ -546,7 +546,7 @@ function KStock() {
   })();
   const diaries = (s.requests || []).filter((r) => r.kind === 'refill');
   const tab = tabSel || STAB.v || (s.holdings.length ? 'own' : 'case');
-  const solvedN = s.cases.filter((c) => c.note).length;
+  const solvedN = s.cases.filter((c) => c.closed).length; // 결과가 나온 사건만 '해결'
   const open = (c) => s.allowed && s.level >= c.unlock_level;
   const now = [...s.cases.filter((c) => c.note && !c.closed), ...s.cases.filter((c) => !c.note && open(c))].slice(0, 2);
   const nextLock = s.cases.find((c) => s.level < c.unlock_level);
@@ -570,8 +570,9 @@ function KStock() {
               <p className="mt8">{r.feeling}</p><div className="nx mt8"><b>다음엔</b>{r.plan}</div></div>))}</>}
         </> : <>
           <div className="cprog mt16"><div className="between"><b>해결한 사건 <em>{solvedN}</em> / {s.cases.length}</b><span>지금 Lv.{s.level}</span></div><div className="bar"><i style={{ width: `${solvedN / s.cases.length * 100}%` }} /></div></div>
-          {now.length ? now.map((c) => <CaseRow key={c.id} c={c} s={s} />) : <div className="dkcard hold empty mt12"><Img n="p_trophy" className="hi" /><div className="grow"><b>열린 사건을 다 풀었어요!</b><div className="cap">레벨을 올리면 새 사건이 열려요</div></div></div>}
-          {nextLock && <div className="nxcase mt12"><Img n="i_lock" /><div className="grow"><b>Lv.{nextLock.unlock_level}이 되면 새 사건이 열려요</b><span>'{nextLock.title}' · 난이도 {diff(nextLock.unlock_level)[0]}</span><small>퀴즈 · 저금 · 소비일기로 경험치를 모아 레벨을 올려요</small></div></div>}
+          {now.length ? now.map((c) => <CaseRow key={c.id} c={c} s={s} />) : (!s.allowed ? <div className="dkcard hold empty mt12"><Img n="i_lock" className="hi" /><div className="grow"><b>아직 사건이 잠겨 있어요</b><div className="cap">보호자가 허락하면 사건 1부터 풀 수 있어요</div></div></div>
+            : <div className="dkcard hold empty mt12"><Img n="p_trophy" className="hi" /><div className="grow"><b>열린 사건을 다 풀었어요!</b><div className="cap">레벨을 올리면 새 사건이 열려요</div></div></div>)}
+          {nextLock && <div className="nxcase mt12"><Img n="i_lock" /><div className="grow"><b>Lv.{nextLock.unlock_level}{pp(nextLock.unlock_level, '이', '가')} 되면 새 사건이 열려요</b><span>'{nextLock.title}' · 난이도 {diff(nextLock.unlock_level)[0]}</span><small>퀴즈 · 저금 · 소비일기로 경험치를 모아 레벨을 올려요</small></div></div>}
           <button className="btn mt16 morecase" onClick={() => go('k_cases')}>사건 더 해결하러 가기<small>전체 {s.cases.length}개</small></button>
         </>}
       </div>
@@ -600,7 +601,7 @@ function Case({ p }) {
   if (p.more && st.step < 2) return <Screen h={H}><Skel /></Screen>;
   const done = new Set(c.notes.map((n) => n.company_id));
   if (!s.allowed) return <Screen h={H}><div className="pad center mt32"><Img n="i_lock" style={{ width: 90, margin: '0 auto' }} /><div className="h3 mt16" style={{ color: '#fff' }}>보호자가 허락하면 열려요</div><button className="btn mt20" onClick={() => go('k_stock')}>돌아가기</button></div></Screen>;
-  if (s.level < c.unlock_level) return <Screen h={H}><div className="pad center mt32"><Img n="i_lock" style={{ width: 90, margin: '0 auto' }} /><div className="h3 mt16" style={{ color: '#fff' }}>Lv.{c.unlock_level}이 되면 열려요</div><div className="cap mt8">경험치를 모아 레벨을 올려 봐요</div><button className="btn mt20" onClick={() => go('k_cases')}>사건 수첩으로</button></div></Screen>;
+  if (s.level < c.unlock_level) return <Screen h={H}><div className="pad center mt32"><Img n="i_lock" style={{ width: 90, margin: '0 auto' }} /><div className="h3 mt16" style={{ color: '#fff' }}>Lv.{c.unlock_level}{pp(c.unlock_level, '이', '가')} 되면 열려요</div><div className="cap mt8">경험치를 모아 레벨을 올려 봐요</div><button className="btn mt20" onClick={() => go('k_cases')}>사건 수첩으로</button></div></Screen>;
   const set = (o) => setSt((x) => ({ ...x, ...o }));
   const next = () => { set({ step: st.step + 1 }); if (body.current) body.current.scrollTop = 0; };
   const prev = () => { set({ step: st.step - 1 }); if (body.current) body.current.scrollTop = 0; };

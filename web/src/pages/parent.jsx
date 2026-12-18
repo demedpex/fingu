@@ -1,6 +1,6 @@
 // 보호자 화면: 홈 · 모으기 승인/응원 · 레포트 · 더보기
 import { useRef, useState } from 'react';
-import { A, api, useMe, ME, kidsOf, curKid, curKidStore, useCurKid, won, md, cx, refresh, useData, run, statusLabel, haptic } from '../lib/core';
+import { A, api, useMe, ME, kidsOf, curKid, curKidStore, useCurKid, won, pp, md, cx, refresh, useData, run, statusLabel, haptic } from '../lib/core';
 import { go } from '../lib/nav';
 import { sheet, toast, celebrate, confirmBox, numpadSheet, pickSheet } from '../lib/ui';
 import { Img, Ico, TopBar, Hdr, Say, Empty, Chev, Count, Skel, Screen, Jar, Donut, Grow, actions } from '../lib/kit';
@@ -75,7 +75,7 @@ function PHome() {
         <div className="card mt12 mockc"><div className="row"><Img n="p_det_mag" style={{ width: 46 }} /><div className="grow"><div className="cap"><span className="mockb">모의투자</span>핀구탐정용</div>
             {first ? <b style={{ fontSize: 16 }}>아직 허락 전이에요</b> : <b style={{ fontSize: 18 }}><Count n={k.mock_balance || 0} id={'km' + k.id} />원</b>}</div>
           {!rq && <button className="btn sm org" onClick={mockCharge}>{first ? '허락하기' : '충전하기'}</button>}</div>
-          {rq && rq.kind === 'start' && <div className="mreq mt12"><b>{k.nickname}(이)가 주식 탐정을 해보고 싶대요</b><p>허락하고 모의투자금을 주면 시작할 수 있어요.</p><button className="btn sm org mt8" style={{ width: '100%' }} onClick={mockCharge}>허락하고 투자금 주기</button></div>}
+          {rq && rq.kind === 'start' && <div className="mreq mt12"><b>{k.nickname}{pp(k.nickname, '이', '가')} 주식 탐정을 해보고 싶대요</b><p>허락하고 모의투자금을 주면 시작할 수 있어요.</p><button className="btn sm org mt8" style={{ width: '100%' }} onClick={mockCharge}>허락하고 투자금 주기</button></div>}
           {rq && rq.kind === 'refill' && <div className="mreq mt12"><b>{k.nickname}의 투자 일기</b><p>{rq.feeling}</p><div className="nx"><span>다음엔</span>{rq.plan}</div><div className="cap mt8">요청 금액 {won(rq.amount)}원</div><button className="btn sm org mt8" style={{ width: '100%' }} onClick={mockCharge}>읽고 채워주기</button></div>}
           <div className="cap mt8">실제 핀머니와 따로 관리돼요. 충전해도 내 지갑에서 돈이 빠지지 않아요.</div></div>
         <div className="card mt12 row"><div className="grow"><div className="cap">내 지갑</div><b style={{ fontSize: 18 }}><Count n={me.balance} id="pbal" />원</b></div>
@@ -170,7 +170,6 @@ function PGoal({ p }) {
 const CAT_C = ['#348BFF', '#FF7A5A', '#BA67EC', '#52C17F', '#FFC21A', '#FFA6FF', '#2EB8B8'];
 /* ── 프리미엄 레포트 (P-RPT) ── */
 const RP_TABS = ['핵심 인사이트', '전문가 피드백', '소비 분석', '퀴즈 분석', '대화 가이드', '성장 지도'];
-const josa = (w) => { const c = (w || '').charCodeAt((w || '').length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? w + '이' : w; };
 const pctOf = (a, b) => (b ? Math.round(a / b * 100) : 0);
 function VBars({ data, avg, unit = '' }) {
   const max = Math.max(1, ...data.map((d) => d.v), avg || 0);
@@ -199,7 +198,7 @@ function Para({ t }) { return <div className="rp-body">{t.split('\n\n').map((x, 
 function Tags({ t }) { return <div className="rp-tags">{t.map((x) => <span key={x}>{x}</span>)}</div>; }
 
 function buildReport(r) {
-  const nick = r.kid.nickname, N = josa(nick);
+  const nick = r.kid.nickname, N = nick, Nn = N + pp(N, '은', '는'), Ng = N + pp(N, '이', '가'), Nr = N + pp(N, '을', '를');
   const s = r.spend, cats = s.cats.map((c, i) => ({ ...c, c: CAT_C[i % CAT_C.length] }));
   const needPct = pctOf(s.need, s.total), wantPct = s.total ? 100 - needPct : 0;
   const qRate = pctOf(r.quiz.right_answers, r.quiz.answers);
@@ -209,7 +208,7 @@ function buildReport(r) {
   const area = [
     { k: '소비 습관', has: s.total > 0, v: Math.min(100, 40 + Math.round(needPct * 0.6)), u: '점', c: 'var(--sky)', d: needPct >= 60 ? '필요한 곳에 계획적으로 썼어요' : '갖고 싶은 소비가 조금 많았어요', m: s.total ? `총 ${won(s.total)}원 중 필요 소비 ${needPct}%` : '' },
     { k: '모으기', has: r.goals.total > 0, v: Math.min(100, 40 + goalPct * 0.6 | 0), u: '점', c: 'var(--green)', d: r.goals.success ? '목표를 끝까지 해냈어요' : '차곡차곡 모으는 중이에요', m: r.goals.total ? `${r.goals.total}개 중 ${r.goals.success}개 성공, ${won(r.goals.saved)}원 모음` : '' },
-    { k: '퀴즈 학습', has: r.quiz.answers > 0, v: qRate, u: '%', c: 'var(--purple)', d: qRate >= 80 ? '개념을 정확히 이해했어요' : '반복할수록 더 잘해요', m: r.quiz.answers ? `${r.quiz.answers}문제 중 ${r.quiz.right_answers}개 정답` : '' },
+    { k: '퀴즈 학습', has: r.quiz.answers > 0, v: qRate, u: '점', c: 'var(--purple)', d: qRate >= 80 ? '개념을 정확히 이해했어요' : '반복할수록 더 잘해요', m: r.quiz.answers ? `${r.quiz.answers}문제 중 ${r.quiz.right_answers}개 정답` : '' },
     { k: '투자 도전', has: r.stock.cases > 0, v: Math.min(100, 40 + stkPct * 0.6 | 0), u: '점', c: 'var(--orange)', d: r.stock.success ? '근거를 찾아 추리했어요' : '도전하며 배우는 중이에요', m: r.stock.cases ? `사건 ${r.stock.cases}건 중 ${r.stock.success}건 추리 성공` : '' },
   ];
   const on = area.filter((a) => a.has);
@@ -225,28 +224,28 @@ function buildReport(r) {
       sub: s.total ? `${topCat} 소비가 가장 많았어요` : '마켓에서 첫 소비를 해보면 분석이 시작돼요',
       tags: s.total ? [wantPct > 60 ? '#내재동기형 소비' : '#계획형 소비', `#${topCat}러`, `#필요 ${needPct}%`] : ['#첫 소비 대기'],
       b: !s.total ? `아직 ${N}의 소비 기록이 없어요. 핀구 마켓에서 물건을 사면서 ‘필요해’와 ‘갖고 싶어’를 스스로 고르는 경험이 쌓이면, 소비 성향을 분석해 드릴게요.` :
-        wantPct > 60 ? `이번 달 ${N}는 ‘갖고 싶어’ 소비가 ${wantPct}%로, 개인의 관심사에 따라 돈을 쓰는 내재동기형 소비 패턴을 보였어요.\n\n흥미 기반 소비는 자기 결정력을 키우는 기회가 되지만, 가치 판단 기준이 약하면 과소비로 이어질 수 있어요. ‘왜 이걸 골랐는지’ 되묻는 대화와 ‘하루 기다려보기’ 약속을 추천해요.` :
-        `이번 달 ${N}는 필요한 소비가 ${needPct}%로, 계획을 세우고 꼭 필요한 곳에 돈을 쓰는 모습을 보였어요.\n\n이런 습관은 자기조절력과 연결되며 장기적인 금융 습관의 기반이 돼요. 잘한 선택에 구체적으로 칭찬해 주시면 습관이 더 단단해져요.` },
+        wantPct > 60 ? `이번 달 ${Nn} ‘갖고 싶어’ 소비가 ${wantPct}%로, 개인의 관심사에 따라 돈을 쓰는 내재동기형 소비 패턴을 보였어요.\n\n흥미 기반 소비는 자기 결정력을 키우는 기회가 되지만, 가치 판단 기준이 약하면 과소비로 이어질 수 있어요. ‘왜 이걸 골랐는지’ 되묻는 대화와 ‘하루 기다려보기’ 약속을 추천해요.` :
+        `이번 달 ${Nn} 필요한 소비가 ${needPct}%로, 계획을 세우고 꼭 필요한 곳에 돈을 쓰는 모습을 보였어요.\n\n이런 습관은 자기조절력과 연결되며 장기적인 금융 습관의 기반이 돼요. 잘한 선택에 구체적으로 칭찬해 주시면 습관이 더 단단해져요.` },
     퀴즈: { x: 'x_lee', who: '이다연', role: '학습 코치, 데이터 분석가',
       h: !r.quiz.answers ? `첫 퀴즈를\n기다리고 있어요` : qRate >= 80 ? `기초 개념에 강한\n똑똑한 개념러!` : `틀리면서 배우는\n꾸준한 도전러!`,
       sub: r.quiz.answers ? `${r.quiz.tried}개 칸에 도전해 정답률 ${qRate}%` : '퀴즈판에서 한 칸씩 풀어볼 수 있어요',
       tags: r.quiz.answers ? [`#정답률 ${qRate}%`, best ? `#${best.category} 강점` : '#꾸준함'] : ['#퀴즈 대기'],
-      b: !r.quiz.answers ? `퀴즈 기록이 쌓이면 ${N}가 어떤 개념에 강하고, 어떤 부분을 어려워하는지 분석해 드려요.` :
-        qRate >= 80 ? `이번 달 ${N}는 개념을 정확히 이해하고, 반복 학습으로 안정적인 기억을 만드는 탄탄한 학습자예요.\n\n정답률 ${qRate}%는 성취 동기가 높다는 신호예요. 스스로 진도를 조절할 수 있어 심화 주제에도 잘 적응할 거예요.` :
-        `이번 달 ${N}는 정답률 ${qRate}%로, 틀린 문제에서 다시 배우는 과정을 거치고 있어요.\n\n오답을 다시 풀어보는 경험이 개념을 오래 기억하게 해줘요. 결과보다 ‘끝까지 풀어본 것’을 칭찬해 주세요.` },
+      b: !r.quiz.answers ? `퀴즈 기록이 쌓이면 ${Ng} 어떤 개념에 강하고, 어떤 부분을 어려워하는지 분석해 드려요.` :
+        qRate >= 80 ? `이번 달 ${Nn} 개념을 정확히 이해하고, 반복 학습으로 안정적인 기억을 만드는 탄탄한 학습자예요.\n\n정답률 ${qRate}%는 성취 동기가 높다는 신호예요. 스스로 진도를 조절할 수 있어 심화 주제에도 잘 적응할 거예요.` :
+        `이번 달 ${Nn} 정답률 ${qRate}%로, 틀린 문제에서 다시 배우는 과정을 거치고 있어요.\n\n오답을 다시 풀어보는 경험이 개념을 오래 기억하게 해줘요. 결과보다 ‘끝까지 풀어본 것’을 칭찬해 주세요.` },
     주식: { x: 'x_jung', who: '정재민', role: '투자 코치, 경제 전문가',
       h: !r.stock.cases ? `탐정 사건을\n기다리고 있어요` : stkPct >= 50 ? `근거를 찾는\n신중한 분석가!` : `새 기회를 놓치지 않는\n도전형 투자자!`,
       sub: r.stock.cases ? `추리 성공률 ${stkPct}%, 손익 ${r.stock.pnl >= 0 ? '+' : ''}${won(r.stock.pnl)}원` : '핀구탐정에서 첫 사건을 풀어보세요',
       tags: r.stock.cases ? [stkPct >= 50 ? '#근거 기반 투자' : '#빠른 판단', `#사건 ${r.stock.cases}건`] : ['#탐정 대기'],
       b: !r.stock.cases ? `핀구탐정은 뉴스와 단서를 보고 주가를 추리하는 놀이예요. 사건을 풀면 ${N}의 투자 성향을 분석해 드려요.` :
-        stkPct >= 50 ? `이번 달 ${N}는 단서를 모아 근거를 세우고 판단하는 모습을 보였어요.\n\n결과가 좋았던 이유를 말로 설명해 보게 하면 분석력이 더 단단해져요.` :
-        `이번 달 ${N}는 짧은 시간 안에 판단하고 행동하는 능력이 돋보였어요. 새로운 자극에 빠르게 반응해 기회를 포착하는 유형이에요.\n\n다만 충동적인 결정이 생길 수 있으니, 투자 전에 ‘이유 한 가지’를 말해보는 기준을 만들어 주세요.` },
+        stkPct >= 50 ? `이번 달 ${Nn} 단서를 모아 근거를 세우고 판단하는 모습을 보였어요.\n\n결과가 좋았던 이유를 말로 설명해 보게 하면 분석력이 더 단단해져요.` :
+        `이번 달 ${Nn} 짧은 시간 안에 판단하고 행동하는 능력이 돋보였어요. 새로운 자극에 빠르게 반응해 기회를 포착하는 유형이에요.\n\n다만 충동적인 결정이 생길 수 있으니, 투자 전에 ‘이유 한 가지’를 말해보는 기준을 만들어 주세요.` },
     모으기: { x: 'x_kim', who: '김지연', role: '저축 코치, 심리학 박사',
       h: !r.goals.total ? `첫 모으기를\n기다리고 있어요` : r.goals.success ? `목표를 지키는\n꾸준한 저축가!` : `차곡차곡 모으는\n성실한 저축가!`,
       sub: r.goals.total ? `${won(r.goals.saved)}원 모았어요` : '작고 가까운 목표부터 시작해 보세요',
       tags: r.goals.total ? [`#목표 ${r.goals.total}개`, r.goals.success ? '#지연만족' : '#진행 중'] : ['#목표 대기'],
       b: !r.goals.total ? `모으기 목표를 함께 정해 보세요. 일주일 안에 이룰 수 있는 작은 목표가 성공 경험을 만들어 줘요.` :
-        `목표 금액을 정하고 꾸준히 모으는 모습은 ${N}가 지연 만족을 위한 인내력을 갖고 있다는 뜻이에요.\n\n이는 소비 자극을 견디는 자기조절력과 연결되고, 장기 저축 습관의 기반이 돼요. 응원 카드가 끝까지 해내는 힘이 됩니다.` },
+        `목표 금액을 정하고 꾸준히 모으는 모습은 ${Ng} 지연 만족을 위한 인내력을 갖고 있다는 뜻이에요.\n\n이는 소비 자극을 견디는 자기조절력과 연결되고, 장기 저축 습관의 기반이 돼요. 응원 카드가 끝까지 해내는 힘이 됩니다.` },
   };
   const guide = [
     { k: '칭찬 포인트', c: '#348BFF', t: r.goals.success ? `“목표를 끝까지 지켜낸 거 정말 대단해! 어떻게 참았어?”` : needPct >= 60 ? `“꼭 필요한 걸 잘 골랐구나! 어떻게 결정했어?”` : `“끝까지 해보려는 모습이 멋지다! 오늘 뭐가 제일 재밌었어?”` },
@@ -255,7 +254,7 @@ function buildReport(r) {
     { k: '가치관 대화', c: '#BA67EC', t: `“돈으로 살 수 없는 소중한 건 뭘까?” 가족이 함께 답을 나눠 보세요.` },
   ];
   const kw = [s.total && (needPct >= 60 ? '#계획소비' : '#흥미소비'), r.goals.success && '#지연만족', r.goals.total && '#꾸준한저축', qRate >= 80 && '#개념정복', r.stock.cases && (stkPct >= 50 ? '#근거추리' : '#빠른판단'), r.diaries && '#기록하는습관'].filter(Boolean);
-  return { nick, N, s, cats, needPct, wantPct, qRate, goalPct, stkPct, savePct, area, score, radar, qc, best, worst, type, expert, guide, kw: kw.length ? kw : ['#첫걸음'] };
+  return { nick, N, Nn, Ng, Nr, s, cats, needPct, wantPct, qRate, goalPct, stkPct, savePct, area, score, radar, qc, best, worst, type, expert, guide, kw: kw.length ? kw : ['#첫걸음'] };
 }
 
 function PReport() {
@@ -283,7 +282,7 @@ function PReport() {
       <div className="rp-sec">
         <div className="rp-k">{mon} 금융 점수</div>
         <div className="rp-score"><b><Count n={R.score} fmt={(x) => Math.round(x)} /></b><span>점</span>{R.score ? <em className={R.score >= 70 ? 'up' : ''}>{R.score >= 85 ? '최상위권' : R.score >= 70 ? '상위권' : '성장 중'}</em> : null}</div>
-        <p className="rp-lead">{R.score ? <>{R.N}는 <b>{[...R.area].filter((a) => a.has).sort((a, b) => b.v - a.v)[0].k}</b> 영역이<br />가장 돋보였어요</> : <>아이가 활동하면<br />점수가 채워져요</>}</p>
+        <p className="rp-lead">{R.score ? <>{R.Nn} <b>{[...R.area].filter((a) => a.has).sort((a, b) => b.v - a.v)[0].k}</b> 영역이<br />가장 돋보였어요</> : <>아이가 활동하면<br />점수가 채워져요</>}</p>
         <div className="rp-k mt24">영역별 점수</div>
         <div className="rp-bars mt12">{R.area.map((a) => <div key={a.k}><span>{a.k}</span><div className="tr"><Grow pct={a.has ? a.v : 0} style={{ background: a.c }} /></div><b style={{ color: a.has ? a.c : 'var(--g300)' }}>{a.has ? a.v + a.u : '—'}</b></div>)}</div>
       </div>
@@ -343,7 +342,7 @@ function PReport() {
     </>,
     /* 4 대화 가이드 */
     <>
-      <div className="center"><Img n="p_family" className="bob" style={{ width: 140, margin: '0 auto' }} /><div className="rp-h center mt8">{R.N}를 위해<br />이렇게 대화해 봐요!</div><div className="cap mt8">이번 달 활동을 바탕으로 만든 맞춤 가이드예요</div></div>
+      <div className="center"><Img n="p_family" className="bob" style={{ width: 140, margin: '0 auto' }} /><div className="rp-h center mt8">{R.Nr} 위해<br />이렇게 대화해 봐요!</div><div className="cap mt8">이번 달 활동을 바탕으로 만든 맞춤 가이드예요</div></div>
       {R.guide.map((g) => <div key={g.k} className="rp-guide mt12" style={{ '--c': g.c }}><b>{g.k}</b><p>{g.t}</p></div>)}
     </>,
     /* 5 성장 지도 */
@@ -353,7 +352,7 @@ function PReport() {
         <span className="tg" style={{ right: 14, top: 150 }}>숨은 습관<b>{R.needPct >= 60 ? '계획 세우기' : '관심사 찾기'}</b></span>
         <span className="tg" style={{ left: 22, bottom: 22 }}>자라는 힘<b>{r.goals.total ? '자기조절력' : '호기심'}</b></span></div>
       <div className="rp-sec mt12"><b className="h3">성장 키워드</b><Tags t={R.kw} /></div>
-      <div className="rp-sec mt12 rp-pingu"><Img n="p_glass_smile" /><div><b>핀구의 한마디</b><p>{r.goals.success ? <>이번 달 {R.N}는<br />참는 힘이 쑥쑥 자랐어!</> : s.total ? <>스스로 고르고 판단하는 힘이<br />자라고 있어!</> : <>이제 막 출발했어!<br />다음 달이 기대돼</>}</p></div></div>
+      <div className="rp-sec mt12 rp-pingu"><Img n="p_glass_smile" /><div><b>핀구의 한마디</b><p>{r.goals.success ? <>이번 달 {R.Nn}<br />참는 힘이 쑥쑥 자랐어!</> : s.total ? <>스스로 고르고 판단하는 힘이<br />자라고 있어!</> : <>이제 막 출발했어!<br />다음 달이 기대돼</>}</p></div></div>
       <div className="rp-sec mt12"><b className="h3">이런 것을 배웠어요</b><div className="chips mt12">{(R.qc.length ? R.qc.map((c) => c.category) : ['필요와 욕구']).concat(r.goals.total ? ['저축'] : [], r.stock.cases ? ['주가와 뉴스'] : []).map((x) => <span key={x} className="chip bl">{x}</span>)}</div></div>
     </>,
   ][tab];
