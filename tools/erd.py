@@ -94,7 +94,7 @@ C = {  # 테이블.컬럼: (한글명, 설명)
  'detective_notes.prediction': ('예측', 'up / down'), 'detective_notes.clues_used': ('쓴 단서', ''), 'detective_notes.progress': ('진행 상태', '단계별 단서, 퀴즈'),
  'detective_notes.submitted_on': ('제출일', ''), 'detective_notes.result_on': ('결과 공개일', '제출 다음 날'), 'detective_notes.result_pct': ('등락률', '%'), 'detective_notes.success': ('예측 성공', ''),
  'trades.side': ('매수/매도', 'buy / sell'), 'trades.price': ('체결 가격', ''), 'stock_holdings.avg_price': ('평균 단가', ''),
- 'stock_cases.seq': ('순서', ''), 'stock_cases.news': ('사건 기사', ''), 'stock_cases.clues': ('단서', '단서와 단서 퀴즈'), 'stock_cases.bonus_quiz': ('보너스 퀴즈', ''), 'stock_cases.results': ('결과', '회사별 다음 날 등락률'),
+ 'stock_cases.seq': ('순서', ''), 'stock_cases.news': ('사건 기사', ''), 'stock_cases.clues': ('단서', '단서와 단서 퀴즈'), 'stock_cases.bonus_quiz': ('보너스 퀴즈', ''), 'stock_cases.results': ('결과', '회사별 다음 날 등락률'), 'stock_cases.unlock_level': ('해금 레벨', '이 레벨이 되면 열리는 사건'), 'stock_cases.lesson': ('탐정 노트', '결과 화면의 왜 이렇게 됐을까 설명'),
  'companies.base_price': ('기준 가격', ''),
  'quizzes.tile': ('칸 번호', ''), 'quizzes.question': ('문제', ''), 'quizzes.options': ('보기', '객관식'), 'quizzes.explanation': ('해설', ''), 'quizzes.hint': ('힌트', '처음 틀렸을 때'), 'quizzes.exp': ('보상 경험치', ''),
  'quiz_answers.correct': ('정답 여부', ''), 'quiz_answers.in_review': ('복습 목록', '틀린 문제'),

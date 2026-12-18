@@ -2,6 +2,7 @@
 // 실행: npm run db:migrate   (seed는 products가 비어 있을 때만 1회)
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { applyCases } from './cases.mjs';
 
 const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL_UNPOOLED 없음 (.env.local 확인)');
@@ -22,6 +23,7 @@ try {
   } else {
     console.log('- seed 생략 (이미 있음, 다시 넣으려면 --reseed)');
   }
+  console.log('✓ 사건', await applyCases(client));
   const t = await client.query(
     "SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='public'"
   );

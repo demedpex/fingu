@@ -904,3 +904,39 @@ img.wico{width:64px;height:64px;object-fit:contain;margin:0 auto 8px;display:blo
 /* 단서 카드 뒷면: 획득 칩 아이콘은 카드 이미지(70px) 규칙에서 제외 */
 .clue3d .b .okchip{display:inline-flex;align-items:center;padding:6px 12px;font-size:14px;font-weight:800}
 .clue3d .b .okchip img{width:18px;height:18px;margin:0;object-fit:contain;animation:none}
+/* ── 핀구탐정: 내 주식/사건 탭 · 레벨 해금 사건 ── */
+.stabs{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1)}
+.stabs button{color:#AEB8DD;font-weight:800;height:46px;font-size:16px}
+.stabs button small{font-size:12px;font-weight:800;margin-left:4px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.12)}
+.stabs button.on{background:#fff;color:#151A3A;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.stabs button.on small{background:#FFD02A;color:#3A2600}
+.cprog{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:14px 16px}
+.cprog b{font-size:15px;color:#fff}.cprog b em{font-style:normal;color:#FFD02A;font-size:18px}
+.cprog span{font-size:13px;font-weight:800;color:#AEB8DD}
+.cprog .bar{height:10px;border-radius:99px;background:rgba(255,255,255,.12);margin-top:10px;overflow:hidden}
+.cprog .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#FFD02A,#FF9A3D);transition:width .6s}
+.dfc{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:900;padding:3px 8px;border-radius:999px;letter-spacing:-.02em}
+.dfc.d1{background:#DFF7E8;color:#1E9E57}.dfc.d2{background:#FFF1CC;color:#B57A00}.dfc.d3{background:#FFE0E0;color:#E0403A}
+.case .lvseal{position:absolute;top:50%;right:16px;transform:translateY(-50%);z-index:2;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;font-weight:900;color:#fff;background:rgba(0,0,0,.35);border:1.5px solid rgba(255,255,255,.3);border-radius:16px;padding:8px 10px}
+.case .lvseal img{width:30px;height:30px;object-fit:contain}
+.nxcase{display:flex;gap:12px;align-items:center;border-radius:18px;padding:14px 16px;background:linear-gradient(135deg,rgba(255,208,42,.16),rgba(255,154,61,.1));border:1.5px dashed rgba(255,208,42,.55)}
+.nxcase img{width:40px;height:40px;object-fit:contain;flex:none}
+.nxcase b{display:block;color:#FFD02A;font-size:15px}
+.nxcase span{display:block;color:#fff;font-size:14px;font-weight:700;margin-top:2px}
+.nxcase small{display:block;color:#AEB8DD;font-size:12px;margin-top:4px}
+.morecase{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:62px;font-size:17px}
+.morecase small{font-size:12px;font-weight:700;opacity:.8}
+.cshd{display:flex;gap:12px;align-items:center}.cshd>img{width:72px;flex:none}
+.cgh{display:flex;align-items:center;gap:8px}.cgh .dfc{font-size:13px;padding:4px 10px}.cgh .cap{color:#AEB8DD}
+.dex{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.dex button{background:#fff;border-radius:14px;padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:88px}
+.dex button img{width:40px;height:40px;object-fit:contain}
+.dex button b{font-size:12px;color:#191F28;line-height:1.2;word-break:keep-all;text-align:center}
+.dex button.no{background:rgba(255,255,255,.06);border:1.5px dashed rgba(255,255,255,.2)}
+.dex button.no img{filter:brightness(0) invert(.5);opacity:.6}.dex button.no b{color:#7E89B5}
+.lesson{border-color:rgba(255,208,42,.4);background:rgba(255,208,42,.08)}
+.lesson .cap{display:flex;align-items:center;gap:6px;color:#FFD02A;font-weight:800}.lesson .cap img{width:20px;height:20px}
+.dex{grid-template-columns:repeat(5,1fr);gap:6px}
+.dex button{min-height:72px;padding:8px 2px 6px;border-radius:12px;gap:3px}
+.dex button img{width:32px;height:32px}
+.dex button b{font-size:11px}

@@ -603,3 +603,7 @@ CREATE TABLE IF NOT EXISTS quiz_bank (
   created_at   timestamptz NOT NULL DEFAULT now(),
   updated_at   timestamptz NOT NULL DEFAULT now()
 );
+
+-- 핀구탐정 사건: 레벨 해금 · 결과 해설 (내용은 db/cases.mjs)
+ALTER TABLE stock_cases ADD COLUMN IF NOT EXISTS unlock_level smallint NOT NULL DEFAULT 1;
+ALTER TABLE stock_cases ADD COLUMN IF NOT EXISTS lesson text;

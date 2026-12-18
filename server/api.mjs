@@ -90,8 +90,10 @@ async function addExp(c, u, amount, source, gd) {
   const t = await q1(c, 'SELECT title FROM levels WHERE level <= $1 AND title IS NOT NULL ORDER BY level DESC LIMIT 1', [lv]);
   await c.query('UPDATE users SET level = $2, title = COALESCE($3, title) WHERE id = $1', [u.id, lv, t?.title || null]);
   const unlocked = await qa(c, `SELECT name, asset, kind FROM items WHERE kind <> 'title' AND unlock_level > $1 AND unlock_level <= $2`, [r.level, lv]);
-  await notify(c, u.id, 'level_up', `레벨 업! Lv.${lv} 달성`, unlocked.length ? `새 아이템: ${unlocked.map((i) => i.name).join(', ')}` : '계속 성장하고 있어요', 'more', gd);
-  return { exp: amount, levelUp: true, level: lv, unlocked };
+  const cases = u.role === 'kid' ? await qa(c, `SELECT id, title FROM stock_cases WHERE unlock_level > $1 AND unlock_level <= $2 ORDER BY seq`, [r.level, lv]) : [];
+  const body = [unlocked.length && `새 아이템: ${unlocked.map((i) => i.name).join(', ')}`, cases.length && `새 사건: ${cases.map((x) => x.title).join(', ')}`].filter(Boolean).join(' · ');
+  await notify(c, u.id, 'level_up', `레벨 업! Lv.${lv} 달성`, (body || '계속 성장하고 있어요').slice(0, 120), 'more', gd);
+  return { exp: amount, levelUp: true, level: lv, unlocked, cases };
 }
 async function levelInfo(c, u) {
   const r = await q1(c, `SELECT (SELECT need_exp FROM levels WHERE level = $1) AS cur, (SELECT need_exp FROM levels WHERE level = $1 + 1) AS nxt`, [u.level]);
@@ -566,7 +568,7 @@ async function stockState(uid) {
   const c = await pool.connect();
   try {
     const me = await ctx(c, uid);
-    const cases = await qa(c, `SELECT s.id, s.seq, s.title, s.news, s.clues, s.bonus_quiz,
+    const cases = await qa(c, `SELECT s.id, s.seq, s.unlock_level, s.title, s.news, s.clues, s.bonus_quiz, s.lesson,
         (SELECT json_agg(json_build_object('id', co.id, 'name', co.name, 'image', co.image, 'price', co.base_price, 'info', co.info) ORDER BY co.id)
           FROM case_companies cc JOIN companies co ON co.id = cc.company_id WHERE cc.case_id = s.id) AS companies,
         row_to_json(n) AS note
@@ -578,7 +580,7 @@ async function stockState(uid) {
     const u = await q1(c, 'SELECT mock_balance, stock_ok FROM users WHERE id = $1', [me.id]);
     const ps = await parentsOf(c, me.family_id);
     const requests = await qa(c, `SELECT id, kind, amount, feeling, plan, status, charged, game_date FROM mock_requests WHERE kid_id = $1 ORDER BY id DESC LIMIT 10`, [me.id]);
-    return { cases, holdings, balance: u.mock_balance, allowed: u.stock_ok && ps.length > 0, refillUnder: REFILL_UNDER, requests, pending: requests.find((r) => r.status === 'pending') || null,
+    return { cases, level: me.level, holdings, balance: u.mock_balance, allowed: u.stock_ok && ps.length > 0, refillUnder: REFILL_UNDER, requests, pending: requests.find((r) => r.status === 'pending') || null,
       mock: true, botParent: ps.length > 0 && !ps.some((p) => !p.is_bot), hasParent: ps.length > 0, gameDate: me.game_date };
   } finally { c.release(); }
 }
@@ -588,6 +590,7 @@ async function stockSubmit(uid, b) {
     if (!(await q1(c, 'SELECT stock_ok FROM users WHERE id = $1', [me.id])).stock_ok || !(await parentsOf(c, me.family_id)).length) bad('보호자가 허락하면 주식 탐정을 시작할 수 있어요');
     const caseId = int(b.caseId, 1, 1e6, '사건');
     const s = await q1(c, 'SELECT * FROM stock_cases WHERE id = $1', [caseId]); if (!s) bad('없는 사건이에요');
+    if (me.level < s.unlock_level) bad(`Lv.${s.unlock_level}이 되면 열리는 사건이에요`);
     const co = await q1(c, `SELECT co.* FROM companies co JOIN case_companies cc ON cc.company_id = co.id WHERE cc.case_id = $1 AND co.id = $2`, [caseId, int(b.companyId, 1, 1e6, '회사')]);
     if (!co) bad('사건과 관련 없는 회사예요');
     const qty = int(b.qty, 1, 50, '수량');
