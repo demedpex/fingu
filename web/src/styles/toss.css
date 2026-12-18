@@ -901,3 +901,6 @@ img.wico{width:64px;height:64px;object-fit:contain;margin:0 auto 8px;display:blo
 .wacts .m{background:var(--yellow);color:var(--dark);box-shadow:0 6px 14px rgba(255,196,0,.35)}
 .wacts .r{background:var(--sky);color:#fff;box-shadow:0 6px 14px rgba(52,139,255,.3)}
 .wacts .h{background:#fff;color:var(--dark);border:2px solid #E3E9F4;box-shadow:none}
+/* 단서 카드 뒷면: 획득 칩 아이콘은 카드 이미지(70px) 규칙에서 제외 */
+.clue3d .b .okchip{display:inline-flex;align-items:center;padding:6px 12px;font-size:14px;font-weight:800}
+.clue3d .b .okchip img{width:18px;height:18px;margin:0;object-fit:contain;animation:none}

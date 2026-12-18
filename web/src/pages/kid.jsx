@@ -595,8 +595,8 @@ function Case({ p }) {
     f = <button className={cx('btn', all && 'shine')} disabled={!all} onClick={next}>{all ? '회사 조사하러 가기' : `단서 ${Object.keys(st.solved).length}/${c.clues.length}`}</button>;
   } else if (st.step === 2) {
     b = <div className="pad"><div className="sub">사건과 관련된 회사예요. 어느 회사를 조사할까?</div>
-      <div className="chpick mt12">{c.companies.map((x) => <button key={x.id} className={st.co === x.id ? 'sel' : ''} onClick={() => set({ co: x.id })}><Img n={x.image} />{x.name}<span className="cap">{won(x.price)}원</span></button>)}</div>
-      {co && <div className="chcard mt16" key={co.id} style={{ animation: 'pop .4s' }}><Img n={co.image} /><div className="h2">{co.name}</div><div className="def">{co.info.desc}</div>
+      <div className="cpick mt12">{c.companies.map((x) => <button key={x.id} className={st.co === x.id ? 'sel' : ''} onClick={() => set({ co: x.id })}><Img n={x.image} />{x.name}<span className="cap">{won(x.price)}원</span></button>)}</div>
+      {co && <div className="ccard mt16" key={co.id} style={{ animation: 'pop .4s' }}><Img n={co.image} /><div className="h2">{co.name}</div><div className="def">{co.info.desc}</div>
         <div className="cinfo mt16"><div><span>업종</span><b>{co.info.sector}</b></div><div><span>재무 건강</span><b>{co.info.fin}등급</b></div><div><span>성장성</span><b className={co.info.grow === '높음' ? 'hi' : ''}>{co.info.grow}</b></div></div>
         <PriceCmp avg={co.info.avg3m} now={co.price} /></div>}</div>;
     f = <button className="btn" disabled={!co} onClick={next}>이 회사로 추리하기</button>;
