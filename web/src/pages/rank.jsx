@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api, useMe, ME, kidsOf, md, haptic, cx, refresh, useData, run } from '../lib/core';
 import { go } from '../lib/nav';
 import { sheet, toast } from '../lib/ui';
-import { Img, Hdr, Say, Empty, Chev, Skel, Screen, Bar } from '../lib/kit';
+import { Img, Hdr, Say, Empty, Chev, Skel, Screen, Bar, Count } from '../lib/kit';
 import { stickerBurst, rel } from '../lib/fx';
 
 const SCOPES = [['all', '전체'], ['age', '같은 나이'], ['family', '우리 가족']];
@@ -60,6 +60,44 @@ function Podium({ top }) {
   );
 }
 
+// 상단 배너: 기간 · 내 순위 + 시상대 위 캐릭터 · 점수 패널과 다음 순위까지 진행 막대
+const endOf = (w) => { const d = new Date(w + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 6); return d.toISOString().slice(0, 10); };
+function RankHero({ r, me, scope, dl, onTap }) {
+  const rk = r.me?.rk, top3 = rk && rk <= 3, left = leftDays(r.today);
+  const pct = !r.me ? 4 : !r.next ? 100 : Math.max(6, Math.round((r.points / (r.points + r.next.need)) * 100));
+  const goal = !r.me ? (r.next ? `${r.next.need}점만 모아도 순위에 올라가요` : '활동하면 바로 순위에 올라가요') : rk === 1 ? '1위를 지키는 중이에요!' : nextText(r);
+  const dlt = dl && (dl.c === 'up' ? `▲ ${r.prev.rank - rk}계단` : dl.c === 'new' ? '첫 도전' : dl.c === 'same' ? '지난주와 같아요' : `▼ ${rk - r.prev.rank}`);
+  return (
+    <div className={cx('rkhero', top3 && 'top' + rk)} onClick={onTap}>
+      <i className="rh-shine" /><i className="rh-dot d1" /><i className="rh-dot d2" /><i className="rh-dot d3" />
+      <div className="rh-top"><span className="rh-wk">{md(r.week)} ~ {md(endOf(r.week))}</span><span className="rh-dd"><i />{left === 1 ? '오늘 마감' : `${left}일 남음`}</span></div>
+      <div className="rh-mid">
+        <div className="rh-rank">
+          <div className="rh-lbl">{SCOPES.find(([k]) => k === scope)[1]} 순위</div>
+          {r.me ? <div className="rh-num"><b><Count n={rk} id={'rkhero' + scope} fmt={(v) => String(Math.round(v))} /></b><span>위</span></div> : <div className="rh-num none"><span>순위 없음</span></div>}
+          <div className="rh-of">{r.total}명이 함께 겨뤄요</div>
+          {dlt && <span className={cx('rh-dl', dl.c)}>{dlt}</span>}
+        </div>
+        <div className="rh-me">
+          <i className="rh-rays" /><i className="rh-ring" />
+          <span className="rh-sp s1">✦</span><span className="rh-sp s2">✦</span><span className="rh-sp s3">✦</span>
+          <div className="rh-fig">{top3 && <Img n={CROWN[rk - 1]} className="rh-crown" />}<span className="rh-face"><Img n={me.user.avatar} /></span></div>
+          <span className="rh-plinth">{rk ? (top3 ? PLACE[rk - 1] : rk + '위') : '도전'}</span>
+        </div>
+      </div>
+      <div className="rh-panel">
+        <div className="rh-stats">
+          <div><small>이번 주 점수</small><b><Count n={r.points} id={'rkpts' + scope} />점</b></div>
+          <div><small>트로피</small><b>{r.trophies.length}개</b></div>
+          <div><small>지난주</small><b>{r.prev ? r.prev.rank + '위' : '-'}</b></div>
+        </div>
+        <div className="rh-goal"><span>{goal}</span>{r.next && <em>{r.next.rk}위</em>}</div>
+        <div className="rh-bar"><i style={{ '--w': pct + '%' }} /></div>
+      </div>
+    </div>
+  );
+}
+
 function RankRules({ rules }) {
   const [open, setOpen] = useState(false);
   const today = rules.reduce((t, x) => t + x.today, 0), max = rules.reduce((t, x) => t + x.cap, 0);
@@ -98,16 +136,8 @@ function Rank() {
   return (
     <Screen h={H}>
       <div className="pad stg">
-        <div className="rkhero" onClick={cheer}>
-          <div className="grow">
-            <div className="rkwk">{md(r.week)} ~ 일요일 · {leftDays(r.today)}일 뒤 새로 시작해요</div>
-            {r.me ? <div className="big"><em>{r.me.rk}</em>위 <small>/ {r.total}명</small></div> : <div className="big sm">아직 순위가 없어요</div>}
-            <div className="pts">이번 주 <b>{r.points}점</b>{r.trophies.length > 0 && <span className="tro"><Img n="r_trophy" />트로피 {r.trophies.length}개</span>}</div>
-            {dl && <span className={cx('rkd mt8', dl.c)}>{dl.t}</span>}
-          </div>
-          <Img n={me.user.avatar} className="bob hav" />
-        </div>
-        <div className="mt12"><Say img={r.me?.rk === 1 ? 'p_trophy' : 'p_cheer'}>{r.me?.rk === 1 ? '1위예요! 월요일까지 지켜 봐요' : nextText(r) || '퀴즈 하나만 맞혀도 20점! 순위에 올라가요'}</Say></div>
+        <RankHero r={r} me={me} scope={scope} dl={dl} onTap={cheer} />
+        {(() => { const t = r.rules.filter((x) => x.today < x.cap).sort((a, b) => b.pt - a.pt)[0]; return <div className="mt12"><Say img={r.me?.rk === 1 ? 'p_trophy' : 'p_cheer'}>{t ? `오늘은 '${t.name}' 하면 +${t.pt}점을 더 받을 수 있어!` : '오늘 점수를 다 모았어요! 내일 또 만나요'}</Say></div>; })()}
         <div className="seg mt16">{SCOPES.map(([k, t]) => <button key={k} className={scope === k ? 'on' : ''} onClick={() => pick(k)}>{t}</button>)}</div>
         {scope === 'age' && <div className="cap center mt8">{AGE_N[r.ageBand] || '같은 나이'} 친구들끼리 겨뤄요</div>}
         {scope === 'family' && <div className="cap center mt8">우리 가족 아이들끼리 겨뤄요</div>}
