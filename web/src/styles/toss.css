@@ -895,3 +895,9 @@ img.wico{width:64px;height:64px;object-fit:contain;margin:0 auto 8px;display:blo
 .wacts button:active{transform:scale(.93)}
 .wacts button:active span{transform:rotate(-10deg) scale(1.12)}
 .wacts .m span img{animation:shwig 4s ease-in-out infinite}
+/* 바로가기: 아이콘 없이 글자 버튼 */
+.wacts{grid-template-columns:1.25fr 1fr 1fr;gap:8px}
+.wacts button{flex-direction:row;justify-content:center;height:54px;padding:0 6px;border-radius:16px;font-size:16px;font-weight:900;letter-spacing:-.03em;white-space:nowrap}
+.wacts .m{background:var(--yellow);color:var(--dark);box-shadow:0 6px 14px rgba(255,196,0,.35)}
+.wacts .r{background:var(--sky);color:#fff;box-shadow:0 6px 14px rgba(52,139,255,.3)}
+.wacts .h{background:#fff;color:var(--dark);border:2px solid #E3E9F4;box-shadow:none}

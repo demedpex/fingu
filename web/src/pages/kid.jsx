@@ -124,7 +124,7 @@ function KHome() {
     <Screen h={<TopBar />}>
       <div className="pad stg home">
         <Hello me={me} quizLeft={todo.length} goal={act[0]} />
-        <Wallet me={me} wref={wal}><button className="m" onClick={() => go('market')}><span><Img n="o_basket" /></span>마켓에서 사기</button><button className="r" onClick={allowReq}><span><Img n="o_mail" /></span>용돈 요청</button><button className="h" onClick={() => go('k_wallet')}><span><Img n="o_notes" /></span>쓴 내역</button></Wallet>
+        <Wallet me={me} wref={wal}><button className="m" onClick={() => go('market')}>마켓에서 사기</button><button className="r" onClick={allowReq}>용돈 요청</button><button className="h" onClick={() => go('k_wallet')}>쓴 내역</button></Wallet>
         <div className="mt12"><LvCard me={me} /></div>
         {ct?.status === 'sent' && <div className="noti mt12 tap" onClick={() => go('contract')}><span className="nn"><Img n="o_notes" /></span><div className="grow"><b>보호자가 용돈 계약서를 보냈어요</b><div className="cap">확인하고 서명해 주세요</div></div><Chev /></div>}
         <div className="between mt24 sech"><b className="h3"><Img n="o_q" className="shi" />오늘의 퀴즈</b><button className="more" onClick={() => go('k_quiz', {}, 'tab')}>전체 보기<Chev /></button></div>
