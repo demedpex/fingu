@@ -4,7 +4,7 @@ import { api, useData, n, dt, cx, toast, run, nav } from '../lib';
 import { Card, Head, Loading, ErrorBox, Btn, Field, ask } from '../ui';
 
 const ROLE_C = { super: 'violet', editor: 'blue', cs: 'amber', analyst: 'green' };
-const PERM_T = { 'quiz.read': '퀴즈판 보기', 'quiz.edit': '퀴즈판 만들기·고치기', 'quiz.publish': '발행·반려·보관', 'stats.read': '통계 보기', 'admin.manage': '관리자 초대·권한', 'audit.read': '감사 로그 보기' };
+const PERM_T = { 'quiz.read': '퀴즈판 보기', 'quiz.edit': '퀴즈판 만들기·고치기', 'quiz.publish': '발행·반려·보관', 'stats.read': '통계 보기', 'rank.manage': '랭킹 숨김 처리', 'admin.manage': '관리자 초대·권한', 'audit.read': '감사 로그 보기' };
 
 function TempPw({ who, pw, close }) {
   return (

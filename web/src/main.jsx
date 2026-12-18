@@ -12,9 +12,10 @@ import { TabBar, Fab } from './lib/kit';
 import { ripple } from './lib/fx';
 import { sharedPages, Warp } from './pages/shared';
 import { kidPages } from './pages/kid';
+import { rankPages } from './pages/rank';
 import { parentPages } from './pages/parent';
 
-register({ ...sharedPages, ...kidPages, ...parentPages });
+register({ ...sharedPages, ...kidPages, ...parentPages, ...rankPages });
 setToastFn(toast);
 setCloseOverlays(() => { const s = uiStore.get(); if (s.cele || s.warp) return true; return closeSheet(); });
 setAuthLost(() => go('splash', {}, 'root'));

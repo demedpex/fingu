@@ -610,3 +610,25 @@ ALTER TABLE stock_cases ADD COLUMN IF NOT EXISTS lesson text;
 
 ALTER TABLE detective_notes DROP CONSTRAINT IF EXISTS detective_notes_user_id_case_id_key;
 DO $$ BEGIN ALTER TABLE detective_notes ADD CONSTRAINT detective_notes_user_case_co_key UNIQUE (user_id, case_id, company_id); EXCEPTION WHEN duplicate_table OR duplicate_object THEN NULL; END $$;
+
+-- 주간 랭킹: 활동마다 점수를 쌓고 매주 월요일(한국 시간)에 새로 시작해요. 돈 금액은 점수에 넣지 않아요
+CREATE TABLE IF NOT EXISTS rank_events (
+  id          bigserial PRIMARY KEY,
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind        varchar(12) NOT NULL,                 -- attend / quiz / quiz_re / quiz_try / diary / goal / goal_done / case / case_win
+  points      smallint NOT NULL,
+  day         date NOT NULL DEFAULT (now() AT TIME ZONE 'Asia/Seoul')::date,                         -- 하루 최대 점수 계산용
+  week        date NOT NULL DEFAULT date_trunc('week', now() AT TIME ZONE 'Asia/Seoul')::date,       -- 그 주 월요일
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS rank_events_week_idx ON rank_events(week, user_id);
+CREATE INDEX IF NOT EXISTS rank_events_day_idx ON rank_events(user_id, day, kind);
+
+CREATE TABLE IF NOT EXISTS rank_weeks (             -- 지난 주 최종 순위 (전체 기준). 1~3등은 트로피
+  week        date NOT NULL,
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  rank        int NOT NULL,
+  points      int NOT NULL,
+  PRIMARY KEY (week, user_id)
+);
+CREATE TABLE IF NOT EXISTS rank_settled (week date PRIMARY KEY, settled_at timestamptz NOT NULL DEFAULT now());

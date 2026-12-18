@@ -6,6 +6,7 @@ import { sheet, closeSheet, toast, celebrate, busyCele, confirmBox, numpadSheet,
 import { Img, Ico, Vid, Hdr, TopBar, Say, Empty, Chev, Count, Skel, Screen, Bar, LvProgress, actions } from '../lib/kit';
 import { confetti, sparks, floatText, rel, shake, bump, stickerBurst, hearts, achieve, starRain } from '../lib/fx';
 import { gotExp } from '../lib/game';
+import { rankSheet } from './rank';
 
 /* ── 스플래시 ── */
 function Splash() {
@@ -259,8 +260,8 @@ export function Warp() {
 }
 
 /* ── 알림 ── */
-const LINK = { wallet: 'k_wallet', moa: () => (isKid() ? 'k_moa' : 'p_moa'), stock: 'k_stock', diary: 'diary', contract: 'contract', family: 'family', kid: 'p_home', quiz: 'k_quiz', more: 'items', spend: 'k_wallet' };
-const NOTI_IMG = { welcome: 'p_wave', allowance: 'o_money', allow_req: 'o_money', purchase: 'o_basket', reaction: 'r_heart', contract: 'o_notes', goal: 'o_piggy', goal_req: 'o_piggy', cheer: 'o_mail', stock_result: 'o_chart', diary_due: 'o_diary', diary: 'o_diary', level_up: 'r_lvup', link: 'p_family', link_request: 'p_family', link_invite: 'p_family', mock_req: 'p_det_mag', mock_charge: 'p_det_mag', mock_nudge: 'p_det_mag' };
+const LINK = { wallet: 'k_wallet', moa: () => (isKid() ? 'k_moa' : 'p_moa'), stock: 'k_stock', diary: 'diary', contract: 'contract', family: 'family', kid: 'p_home', quiz: 'k_quiz', rank: () => (isKid() ? 'rank' : 'p_home'), more: 'items', spend: 'k_wallet' };
+const NOTI_IMG = { welcome: 'p_wave', allowance: 'o_money', allow_req: 'o_money', purchase: 'o_basket', reaction: 'r_heart', contract: 'o_notes', goal: 'o_piggy', goal_req: 'o_piggy', cheer: 'o_mail', stock_result: 'o_chart', diary_due: 'o_diary', diary: 'o_diary', level_up: 'r_lvup', link: 'p_family', link_request: 'p_family', link_invite: 'p_family', mock_req: 'p_det_mag', mock_charge: 'p_det_mag', mock_nudge: 'p_det_mag', rank: 'r_trophy' };
 const NOTI_CAT = [
   ['money', '용돈·소비', 'o_money', ['allowance', 'allow_req', 'purchase', 'reaction', 'contract', 'diary', 'diary_due']],
   ['moa', '모으기', 'o_piggy', ['goal', 'goal_req', 'cheer']],
@@ -472,7 +473,9 @@ export function MoreMenu() {
         <Row img="o_diary" t={kid ? '소비일기' : '아이 소비일기'} onClick={() => go('diary')} />
         <Row img="o_notes" t="용돈 계약서" onClick={() => go('contract')} />
         {kid && <Row img="p_glass_smile" t="캐릭터 꾸미기" onClick={() => go('items')} />}
+        {kid && <Row img="r_crown" t="이번 주 랭킹" onClick={() => go('rank')} />}
         {kid && <Row img="r_trophy" t="나의 배지" onClick={() => go('badges')} />}
+        {!kid && <Row img="r_crown" t="아이 랭킹 설정" onClick={rankSheet} />}
         <Row img="p_family" t="가족 연결" onClick={() => go('family')} extra={badge(me.pendingLinks)} />
         <Row img="o_mail" t="알림" onClick={() => go('noti')} extra={badge(me.unread)} />
       </div>

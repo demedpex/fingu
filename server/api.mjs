@@ -103,6 +103,89 @@ async function levelInfo(c, u) {
   const reward = await q1(c, `SELECT name, asset, unlock_level AS level FROM items WHERE kind <> 'title' AND unlock_level > $1 ORDER BY unlock_level, id LIMIT 1`, [u.level]);
   return { level: u.level, exp: u.exp, cur: r.cur ?? 0, next: r.nxt ?? r.cur ?? 0, title: u.title, reward: reward || null };
 }
+
+/* ───────── 주간 랭킹 ───────── */
+// [점수, 하루 최대, 이름, 그림] — 돈 금액은 점수에 넣지 않아요. 하루 최대가 있어서 몰아서 하기보다 매일 조금씩 하게 돼요
+export const RANK_RULES = {
+  attend: [5, 5, '출석하기', 'o_calendar'],
+  quiz: [20, 100, '퀴즈 처음 맞히기', 'o_q'],
+  quiz_re: [3, 15, '맞힌 퀴즈 다시 맞히기', 'r_medal'],
+  quiz_try: [2, 10, '퀴즈 도전하기 (틀려도)', 'e_think'],
+  diary: [30, 30, '소비일기 쓰기', 'o_diary'],
+  goal: [5, 15, '모으기에 돈 넣기', 'o_piggycoin'],
+  goal_done: [30, 60, '모으기 목표 성공', 'r_gift'],
+  case: [15, 45, '사건 추리하기', 'p_det_mag'],
+  case_win: [20, 60, '추리 성공', 'r_trophy'],
+};
+const KST_DAY = `(now() AT TIME ZONE 'Asia/Seoul')::date`;
+const KST_WEEK = `date_trunc('week', now() AT TIME ZONE 'Asia/Seoul')::date`;
+// 보호자가 끈 아이(rankOff), 운영자가 숨긴 아이(rankHidden)는 순위에서 빠져요
+export const RANK_OK = `u.role = 'kid' AND NOT u.is_bot AND NOT COALESCE((u.settings->>'rankOff')::bool, false) AND NOT COALESCE((u.settings->>'rankHidden')::bool, false)`;
+const TROPHY_EXP = [150, 100, 70];
+async function rankPt(c, u, kind) {
+  if (u.role !== 'kid' || u.is_bot) return 0;
+  const [pt, cap] = RANK_RULES[kind];
+  const used = (await q1(c, `SELECT COALESCE(sum(points), 0)::int n FROM rank_events WHERE user_id = $1 AND day = ${KST_DAY} AND kind = $2`, [u.id, kind])).n;
+  const add = Math.min(pt, cap - used);
+  if (add <= 0) return 0;
+  await c.query('INSERT INTO rank_events (user_id, kind, points) VALUES ($1,$2,$3)', [u.id, kind, add]);
+  return add;
+}
+// 지난주 순위 확정 (주가 바뀐 뒤 첫 랭킹 조회 때 한 번). 1~3등은 트로피 + 경험치
+async function settleRank(c) {
+  const last = (await q1(c, `SELECT (${KST_WEEK} - 7)::text w`)).w;
+  if (!(await c.query('INSERT INTO rank_settled (week) VALUES ($1) ON CONFLICT DO NOTHING', [last])).rowCount) return;
+  const rows = await qa(c, `WITH p AS (SELECT user_id, sum(points)::int pts FROM rank_events WHERE week = $1 GROUP BY 1)
+    INSERT INTO rank_weeks (week, user_id, rank, points)
+    SELECT $1, u.id, RANK() OVER (ORDER BY p.pts DESC), p.pts FROM p JOIN users u ON u.id = p.user_id WHERE ${RANK_OK} AND p.pts > 0
+    RETURNING user_id, rank, points`, [last]);
+  for (const w of rows.filter((x) => x.rank <= 3)) {
+    const kid = await q1(c, `SELECT u.*, COALESCE(f.game_date, ${KST_DAY}) game_date FROM users u LEFT JOIN families f ON f.id = u.family_id WHERE u.id = $1`, [w.user_id]);
+    if (!kid) continue;
+    const bonus = TROPHY_EXP[w.rank - 1];
+    await addExp(c, kid, bonus, 'rank', kid.game_date);
+    await notify(c, kid.id, 'rank', `지난주 랭킹 ${w.rank}등! 트로피를 받았어요`, `${w.points}점을 모았어요 · 경험치 ${bonus} 선물`, 'rank', kid.game_date);
+    if (kid.family_id) await notifyParents(c, kid.family_id, 'rank', `${ga(kid.nickname)} 지난주 랭킹 ${w.rank}등을 했어요`, `${w.points}점을 모았어요`, 'kid', kid.game_date);
+  }
+}
+async function rankBoard(uid, qs) {
+  return tx(async (c) => {
+    const me = await ctx(c, uid); needRole(me, 'kid');
+    await settleRank(c);
+    const scope = ['age', 'family'].includes(qs.scope) ? qs.scope : 'all';
+    const t = await q1(c, `SELECT ${KST_WEEK}::text w, ${KST_DAY}::text d`);
+    const mine = await qa(c, `SELECT kind, sum(points)::int pts, COALESCE(sum(points) FILTER (WHERE day = ${KST_DAY}), 0)::int today
+      FROM rank_events WHERE user_id = $1 AND week = ${KST_WEEK} GROUP BY 1`, [me.id]);
+    const rules = Object.entries(RANK_RULES).map(([k, [pt, cap, name, img]]) => { const m = mine.find((x) => x.kind === k); return { k, pt, cap, name, img, week: m?.pts || 0, today: m?.today || 0 }; });
+    const points = rules.reduce((s, r) => s + r.week, 0);
+    const trophies = await qa(c, 'SELECT week::text, rank, points FROM rank_weeks WHERE user_id = $1 AND rank <= 3 ORDER BY week DESC', [me.id]);
+    const offBy = me.settings?.rankHidden ? 'admin' : me.settings?.rankOff ? 'parent' : null, off = !!offBy;
+    const base = { off, offBy, scope, week: t.w, today: t.d, rules, points, trophies, ageBand: me.age_band };
+    if (off) return base;
+    const [cond, params] = scope === 'age' ? ['AND u.age_band = $1', [me.age_band]] : scope === 'family' ? ['AND u.family_id = $1', [me.family_id]] : ['', []];
+    const board = await qa(c, `WITH p AS (SELECT user_id, sum(points)::int pts, max(created_at) t FROM rank_events WHERE week = ${KST_WEEK} GROUP BY 1)
+      SELECT u.id, u.nickname, u.avatar, u.level, p.pts, (RANK() OVER (ORDER BY p.pts DESC))::int rk FROM p JOIN users u ON u.id = p.user_id
+      WHERE ${RANK_OK} AND p.pts > 0 ${cond} ORDER BY p.pts DESC, p.t`, params);
+    // 아이 정보는 닉네임 · 캐릭터 · 레벨만 내려줘요 (id 미노출)
+    const row = (r) => ({ nickname: r.nickname, avatar: r.avatar, level: r.level, pts: r.pts, rk: r.rk, me: r.id === me.id });
+    const my = board.find((r) => r.id === me.id);
+    const above = my ? board.filter((r) => r.pts > my.pts).pop() : board[board.length - 1];
+    const next = above ? { rk: above.rk, need: above.pts - points + 1 } : null;
+    const prev = await q1(c, `SELECT rank, points, (SELECT count(*)::int FROM rank_weeks x WHERE x.week = w.week) total FROM rank_weeks w WHERE user_id = $1 AND week = (${KST_WEEK} - 7)`, [me.id]);
+    return { ...base, top: board.slice(0, 10).map(row), me: my ? row(my) : null, total: board.length, next, prev: prev || null };
+  });
+}
+async function rankSetting(uid, b) {
+  return tx(async (c) => {
+    const me = await ctx(c, uid); needRole(me, 'parent');
+    const kid = await member(c, me, b.kidId);
+    if (kid.role !== 'kid') bad('아이만 설정할 수 있어요');
+    const on = !!b.on;
+    await c.query(`UPDATE users SET settings = jsonb_set(settings, '{rankOff}', to_jsonb($2::bool)) WHERE id = $1`, [kid.id, !on]);
+    if (!kid.is_bot) await notify(c, kid.id, 'rank', on ? '보호자가 랭킹을 켰어요' : '보호자가 랭킹을 껐어요', on ? '이번 주 랭킹에 참여할 수 있어요' : '다른 친구들에게 내 순위가 보이지 않아요', 'rank', me.game_date);
+    return { ok: true, on };
+  });
+}
 async function newUser(c, fid, o) {
   const fc = o.role === 'kid' ? 'PG-' + Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('') : null;
   const u = await q1(c, `INSERT INTO users (family_id, role, nickname, avatar, age_band, relation, call_name, is_owner, is_bot, friend_code)
@@ -197,10 +280,11 @@ async function getMe(uid) {
   const c = await pool.connect();
   try {
     const me = await ctx(c, uid);
-    const members = await qa(c, `SELECT u.id, u.role, u.nickname, u.call_name, u.avatar, u.is_bot, u.level, u.title, w.balance, u.mock_balance, u.stock_ok,
+    const members = await qa(c, `SELECT u.id, u.role, u.nickname, u.call_name, u.avatar, u.is_bot, u.level, u.title, w.balance, u.mock_balance, u.stock_ok, COALESCE((u.settings->>'rankOff')::bool, false) AS rank_off,
         (SELECT row_to_json(r) FROM (SELECT id, kind, amount, feeling, plan, created_at FROM mock_requests WHERE kid_id = u.id AND status = 'pending' ORDER BY id DESC LIMIT 1) r) AS mock_req
       FROM users u LEFT JOIN wallets w ON w.owner_id = u.id WHERE u.family_id = $1 ORDER BY u.role DESC, u.is_bot, u.created_at`, [me.family_id]);
     const bal = members.find((m) => m.id === me.id)?.balance ?? 0;
+    if (me.role === 'kid') await rankPt(c, me, 'attend'); // 랭킹 출석 (하루 1번)
     const unread = (await q1(c, 'SELECT count(*)::int n FROM notifications WHERE user_id = $1 AND read_at IS NULL', [me.id])).n;
     let missions = (await qa(c, 'SELECT mission_key FROM demo_missions WHERE family_id = $1', [me.family_id])).map((r) => r.mission_key);
     if (me.role === 'kid') { // 아이 미션·배지는 형제끼리 섞이지 않게 내 활동 기준으로 (시간 여행만 가족 공통)
@@ -397,6 +481,7 @@ async function checkGoal(c, g, gd) {
   await c.query(`UPDATE goals SET status = 'success' WHERE id = $1`, [g.id]);
   const kid = await q1(c, 'SELECT * FROM users WHERE id = $1', [g.kid_id]);
   const exp = await addExp(c, kid, 100, 'goal', gd);
+  await rankPt(c, kid, 'goal_done');
   await notify(c, kid.id, 'goal', `모으기 성공! ${g.name}`, '목표 금액을 모두 모았어요', 'moa', gd);
   await notifyParents(c, g.family_id, 'goal', `${ga(kid.nickname)} '${g.name}' 모으기에 성공했어요`, null, 'moa', gd);
   return exp;
@@ -467,6 +552,7 @@ async function goalDeposit(uid, b, id) {
     await c.query(`INSERT INTO goal_deposits (goal_id, user_id, amount, kind, game_date) VALUES ($1,$2,$3,'own',$4)`, [g.id, me.id, amt, me.game_date]);
     const ng = await q1(c, 'UPDATE goals SET saved = saved + $2 WHERE id = $1 RETURNING *', [g.id, amt]);
     const exp = await addExp(c, me, 5, 'goal', me.game_date);
+    await rankPt(c, me, 'goal');
     const done = await checkGoal(c, ng, me.game_date);
     return { goal: { ...ng, status: done ? 'success' : ng.status }, balance: bal, deposited: amt, exp: done || exp, success: !!done };
   });
@@ -564,7 +650,8 @@ async function quizAnswer(uid, b, id) {
     let exp = { exp: 0 };
     if (!prev.ok) exp = await addExp(c, me, correct ? q.exp : (prev.n ? 0 : 10), 'quiz', me.game_date);
     await mission(c, me.family_id, 'quiz');
-    return { correct, answer: q.answer, explanation: q.explanation, exp };
+    const rank = await rankPt(c, me, correct ? (prev.ok ? 'quiz_re' : 'quiz') : 'quiz_try');
+    return { correct, answer: q.answer, explanation: q.explanation, exp, rank };
   });
 }
 
@@ -619,6 +706,7 @@ async function stockSubmit(uid, b) {
     await c.query(`INSERT INTO detective_notes (user_id, case_id, company_id, prediction, reason, clues_used, progress, submitted_on, result_on)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [me.id, caseId, co.id, prediction, str(b.reason, 200) || null, clues, { quiz: b.quizScore ?? null }, me.game_date, addDays(me.game_date, 1)]);
     const exp = await addExp(c, me, prev.length ? 10 : 40, 'stock', me.game_date);
+    await rankPt(c, me, 'case');
     await mission(c, me.family_id, 'stock');
     return { balance: bal, exp, resultOn: addDays(me.game_date, 1) };
   });
@@ -744,6 +832,7 @@ async function diaryWrite(uid, b) {
       d = await q1(c, `INSERT INTO diaries (kid_id, type, period_start, summary, answers, mood) VALUES ($1,'spend',$2,$3,$4,$5) RETURNING *`, [me.id, ws, summary, answers, mood]);
     } catch (e) { if (e.code === '23505') bad('이번 주 소비일기는 이미 썼어요'); throw e; }
     const exp = await addExp(c, me, 40, 'diary', me.game_date);
+    await rankPt(c, me, 'diary');
     await notifyParents(c, me.family_id, 'diary', `${ga(me.nickname)} 소비일기를 썼어요`, '읽고 리액션을 남겨주세요', 'kid', me.game_date);
     await mission(c, me.family_id, 'diary');
     const ps = await parentsOf(c, me.family_id);
@@ -815,7 +904,7 @@ async function timeTravel(uid, b) {
       await c.query('UPDATE detective_notes SET result_pct = $2, success = $3 WHERE id = $1', [n.id, pct, success]);
       const kid = await q1(c, 'SELECT * FROM users WHERE id = $1', [n.user_id]);
       const again = success && await q1(c, 'SELECT 1 FROM detective_notes WHERE user_id = $1 AND case_id = $2 AND success AND id <> $3', [n.user_id, n.case_id, n.id]);
-      if (success) await addExp(c, kid, again ? 20 : 50, 'stock', to);
+      if (success) { await addExp(c, kid, again ? 20 : 50, 'stock', to); await rankPt(c, kid, 'case_win'); }
       await notify(c, n.user_id, 'stock_result', `사건 결과 발표! ${n.co_name} ${pct > 0 ? '+' : ''}${pct}%`, success ? `추리 성공! 경험치 ${again ? 20 : 50} 획득` : '이번엔 아쉬웠어. 탐정노트를 확인해봐', 'stock', to);
       events.push({ type: 'stock', date: to, text: `${n.co_name} 주가 ${pct > 0 ? '+' : ''}${pct}% — ${n.nickname} 추리 ${success ? '성공' : '실패'}`, icon: 'o_chart' });
     }
@@ -1096,5 +1185,7 @@ export const routes = [
   ['POST', '/api/noti/read', (u) => notiRead(u)],
   ['GET', '/api/report', (u, b, qs) => report(u, qs)],
   ['GET', '/api/items', (u) => itemList(u)],
+  ['GET', '/api/rank', (u, b, qs) => rankBoard(u, qs)],
+  ['POST', '/api/rank/setting', (u, b) => rankSetting(u, b)],
   ['POST', '/api/items/equip', (u, b) => itemEquip(u, b)],
 ].map(([m, p, h]) => ({ m, re: new RegExp('^' + p.replace(':id', '([0-9a-f-]{1,36})') + '$'), h }));

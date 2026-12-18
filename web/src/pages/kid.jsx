@@ -8,6 +8,7 @@ import { confetti, sparks, floatText, rel, center, coinFly, stamp, flyImg, bump,
 import { gotExp } from '../lib/game';
 import { MoreMenu, MOODS } from './shared';
 import { cardOf, CardCover, CheerCard } from '../lib/cheer';
+import { RankMini } from './rank';
 
 const MISSIONS_KID = [['buy', '핀구 마켓에서 물건 사보기', 'market'], ['quiz', '금융 퀴즈 1개 풀기', 'k_quiz'], ['goal', '모으기 목표 만들기', 'k_moa'], ['contract', '용돈 계약서 쓰기', 'contract'], ['stock', '핀구탐정 사건 해결하기', 'k_stock'], ['time', '시간 여행 해보기', null], ['diary', '소비일기 쓰기', 'diary']];
 export const QCOLORS = ['#348BFF', '#FF7A5A', '#BA67EC', '#52C17F', '#FFB020', '#F25555', '#2EB8B8', '#FF6FCF'];
@@ -103,7 +104,7 @@ const missionGo = (to) => (!to ? actions.timeSheet() : to.startsWith('k_') ? go(
 
 function KHome() {
   const me = useMe();
-  const [d] = useData(() => Promise.all([api('/quiz'), api('/goals'), api('/contract')]));
+  const [d] = useData(() => Promise.all([api('/quiz'), api('/goals'), api('/contract'), api('/rank').catch(() => null)]));
   const wal = useRef();
   const allowReq = run(async () => {
     const amount = await numpadSheet({ title: '얼마가 필요해?', sub: '보호자에게 용돈을 요청해요', max: 100000, quick: [1000, 3000, 5000], ok: '다음', img: 'p_think' });
@@ -118,7 +119,7 @@ function KHome() {
     } else toast('요청을 보냈어요\n보호자가 확인하면 들어와요', 'o_mail');
   });
   if (!me || !d) return <Screen h={<TopBar />}><Skel /></Screen>;
-  const [quiz, goals, ct] = d;
+  const [quiz, goals, ct, rank] = d;
   const todo = quiz.filter((q) => !q.correct), act = goals.filter((g) => ['active', 'requested', 'success'].includes(g.status));
   return (
     <Screen h={<TopBar />}>
@@ -126,6 +127,7 @@ function KHome() {
         <Hello me={me} quizLeft={todo.length} goal={act[0]} />
         <Wallet me={me} wref={wal}><button className="m" onClick={() => go('market')}>마켓에서 사기</button><button className="r" onClick={allowReq}>용돈 요청</button><button className="h" onClick={() => go('k_wallet')}>쓴 내역</button></Wallet>
         <div className="mt12"><LvCard me={me} /></div>
+        <RankMini r={rank} />
         {ct?.status === 'sent' && <div className="noti mt12 tap" onClick={() => go('contract')}><span className="nn"><Img n="o_notes" /></span><div className="grow"><b>보호자가 용돈 계약서를 보냈어요</b><div className="cap">확인하고 서명해 주세요</div></div><Chev /></div>}
         <div className="between mt24 sech"><b className="h3"><Img n="o_q" className="shi" />오늘의 퀴즈</b><button className="more" onClick={() => go('k_quiz', {}, 'tab')}>전체 보기<Chev /></button></div>
         <div className="hdeck mt8">{(todo.length ? todo : quiz).map((q, i) => (
@@ -831,7 +833,7 @@ function Quiz({ p }) {
       <div className="pad stg"><div className="qhead"><div className="qtt"><div className="qcat">{qCat(q)}</div><div className="qmeta"><span className="qn">{q.tile}번 칸</span><span className="qchip" style={{ background: col }}>{KIND[q.kind] || '퀴즈'}</span></div></div><Img n={q.image || QIMG[q.category] || 'o_q'} className="bob qimg" /></div>
         <div className={cx('qtext', q.kind === 'essay' && 'sm')}>{q.question}</div>
         {hint && !res && <div className="qhint mt12"><span>힌트</span>{hint}</div>}
-        {q.correct && !res && <div className="explain mt16"><Img n="p_cheer" /><div><b className="grn">이미 맞힌 문제예요!</b><div className="ex">{q.explanation}</div></div></div>}
+        {q.correct && !res && <div className="explain mt16"><Img n="p_cheer" /><div><b className="grn">이미 맞힌 문제예요!</b><span className="cap" style={{ display: 'block' }}>다시 맞히면 랭킹 점수 +3점 (하루 최대 15점)</span><div className="ex">{q.explanation}</div></div></div>}
         {q.kind === 'ox' && <div className="oxbig mt20"><button className={cx('o', pick === 'O' && 'sel')} disabled={!!res || busy} onClick={(e) => ans('O', e)}><b>O</b><span>맞아요</span></button><button className={cx('x', pick === 'X' && 'sel')} disabled={!!res || busy} onClick={(e) => ans('X', e)}><b>X</b><span>아니에요</span></button></div>}
         {q.kind === 'choice' && <div className="opts mt16">{q.options.map((o, i) => <button key={i} className={optCls(i)} disabled={!!res || busy} onClick={(e) => ans(String(i), e)}><i>{i + 1}</i><span>{o}</span></button>)}</div>}
         {q.kind === 'essay' && <><textarea className="inp mt16" maxLength={300} placeholder="5글자 이상 자유롭게 써봐" value={essay} onChange={(e) => setEssay(e.target.value)} /><button className="btn mt12" disabled={!!res || busy} onClick={(e) => ans(essay.trim(), e)}>제출하기</button></>}

@@ -78,7 +78,7 @@ export const A = (k) => (k?.startsWith('up_') ? `/api/media/${k.slice(3)}` : `/a
 export const CITY = ['서울', '강릉', '대전', '대구', '부산', '전주', '광주', '제주'];
 
 /* 역할 권한 (서버와 같은 규칙, 화면 표시용) */
-const ROLE_PERM = { super: ['*'], editor: ['quiz.read', 'quiz.edit', 'stats.read'], cs: ['quiz.read', 'stats.read'], analyst: ['quiz.read', 'stats.read'] };
+const ROLE_PERM = { super: ['*'], editor: ['quiz.read', 'quiz.edit', 'stats.read'], cs: ['quiz.read', 'stats.read', 'rank.manage'], analyst: ['quiz.read', 'stats.read'] };
 export const canDo = (me, p) => !p || ROLE_PERM[me.role].includes('*') || ROLE_PERM[me.role].includes(p);
 
 /* 통계 필터 (페이지 사이에서 유지) */

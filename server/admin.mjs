@@ -1,7 +1,7 @@
 // 핀구 관리자 API — /api/admin/*  (앱 회원과 분리된 관리자 계정, 쿠키 세션, 역할 권한, 감사 로그)
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { pool, tx, DB_URL } from './db.mjs';
-import { HttpError, hashPw, checkPw } from './api.mjs';
+import { HttpError, hashPw, checkPw, RANK_RULES, RANK_OK } from './api.mjs';
 
 const bad = (m) => { throw new HttpError(400, m); };
 const q1 = async (c, sql, p) => (await c.query(sql, p)).rows[0];
@@ -16,6 +16,7 @@ const PERM = {
   'quiz.edit': ['super', 'editor'],
   'quiz.publish': ['super'],
   'stats.read': ['super', 'editor', 'cs', 'analyst'],
+  'rank.manage': ['super', 'cs'],
   'admin.manage': ['super'],
   'audit.read': ['super'],
 };
@@ -694,6 +695,59 @@ async function learnStats(a, qs) {
   } finally { c.release(); }
 }
 
+/* ───────── 주간 랭킹 ───────── */
+const WEEK_NOW = `date_trunc('week', now() AT TIME ZONE 'Asia/Seoul')::date`;
+async function rankAdmin(a, qs) {
+  need(a, 'stats.read');
+  const [ex] = statArgs(qs);
+  const c = await pool.connect();
+  try {
+    const now = (await q1(c, `SELECT ${WEEK_NOW}::text w`)).w;
+    const wq = qs.get('week');
+    const week = /^\d{4}-\d{2}-\d{2}$/.test(wq || '') ? wq : now;
+    const weeks = (await qa(c, `SELECT DISTINCT week::text w FROM rank_events UNION SELECT $1 ORDER BY 1 DESC LIMIT 12`, [now])).map((r) => r.w);
+    const rows = await qa(c, `WITH p AS (SELECT user_id, sum(pts_k)::int pts, jsonb_object_agg(kind, pts_k) kinds, max(last) last FROM (
+          SELECT e.user_id, e.kind, sum(e.points)::int pts_k, max(e.created_at) last FROM rank_events e WHERE e.week = $2 GROUP BY 1, 2) k GROUP BY 1),
+        r AS (SELECT u.id, u.nickname, u.login_id, u.level, u.age_band, p.pts, p.kinds, p.last, (${RANK_OK}) ok,
+          COALESCE((u.settings->>'rankOff')::bool, false) parent_off, COALESCE((u.settings->>'rankHidden')::bool, false) hidden, u.settings->>'rankHiddenWhy' why
+          FROM p JOIN ${RU} u ON u.id = p.user_id)
+      SELECT *, CASE WHEN ok THEN (RANK() OVER (PARTITION BY ok ORDER BY pts DESC))::int END rk FROM r ORDER BY ok DESC, pts DESC, last LIMIT 200`, [ex, week]);
+    const kids = await q1(c, `SELECT count(*)::int kids, count(*) FILTER (WHERE COALESCE((u.settings->>'rankOff')::bool, false))::int parent_off,
+      count(*) FILTER (WHERE COALESCE((u.settings->>'rankHidden')::bool, false))::int hidden FROM ${RU} u WHERE u.role = 'kid'`, [ex]);
+    const byKind = await qa(c, `SELECT e.kind k, sum(e.points)::int pts, count(DISTINCT e.user_id)::int users FROM rank_events e JOIN ${RU} u ON u.id = e.user_id WHERE e.week = $2 GROUP BY 1 ORDER BY 2 DESC`, [ex, week]);
+    // 하루 최대 점수를 매일 채우는 아이 (부정 의심 참고용): 주간 중 '최대 도달' 횟수
+    const caps = await qa(c, `SELECT e.user_id, count(*)::int n FROM (SELECT user_id, day, kind, sum(points) s FROM rank_events WHERE week = $1 GROUP BY 1, 2, 3) e
+      WHERE e.s >= CASE e.kind ${Object.entries(RANK_RULES).map(([k, [, cap]]) => `WHEN '${k}' THEN ${cap}`).join(' ')} ELSE 1e9 END GROUP BY 1`, [week]);
+    const capOf = Object.fromEntries(caps.map((x) => [x.user_id, x.n]));
+    const daily = await qa(c, `SELECT d::date::text d, COALESCE((SELECT sum(points) FROM rank_events e JOIN ${RU} u ON u.id = e.user_id WHERE e.day = d), 0)::int pts,
+        (SELECT count(DISTINCT e.user_id) FROM rank_events e JOIN ${RU} u ON u.id = e.user_id WHERE e.day = d)::int users
+      FROM generate_series($2::date, $2::date + 6, interval '1 day') d ORDER BY d`, [ex, week]);
+    const history = await qa(c, `SELECT w.week::text, w.rank, w.points, u.nickname, u.login_id FROM rank_weeks w JOIN users u ON u.id = w.user_id WHERE w.rank <= 3 ORDER BY w.week DESC, w.rank LIMIT 24`);
+    const ranked = rows.filter((r) => r.ok);
+    return {
+      week, now, weeks, settled: week < now, rules: Object.entries(RANK_RULES).map(([k, [pt, cap, name]]) => ({ k, pt, cap, name })),
+      kpi: { players: ranked.length, avg: ranked.length ? Math.round(ranked.reduce((s, r) => s + r.pts, 0) / ranked.length) : 0, top: ranked[0]?.pts || 0, ...kids },
+      byKind, daily, history,
+      rows: rows.map((r) => ({ id: r.id, nickname: r.nickname, loginId: r.login_id, level: r.level, band: r.age_band, pts: r.pts, kinds: r.kinds, rk: r.rk, parentOff: r.parent_off, hidden: r.hidden, why: r.why, caps: capOf[r.id] || 0 })),
+    };
+  } finally { c.release(); }
+}
+// 운영자가 아이를 랭킹에서 숨기기/다시 보이기 (부적절한 닉네임 · 부정 의심 등). 사유는 감사 로그에 남아요
+async function rankHide(a, b, ip) {
+  need(a, 'rank.manage');
+  const id = str(b.userId, 36);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) bad('잘못된 회원');
+  const hide = !!b.hidden, why = str(b.reason, 60);
+  if (hide && !why) bad('숨기는 이유를 적어 주세요');
+  return tx(async (c) => {
+    const u = await q1(c, `SELECT id, nickname, login_id FROM users WHERE id = $1 AND role = 'kid'`, [id]);
+    if (!u) bad('없는 아이 회원이에요');
+    await c.query(`UPDATE users SET settings = settings || jsonb_build_object('rankHidden', $2::bool, 'rankHiddenWhy', $3::text) WHERE id = $1`, [id, hide, hide ? why : null]);
+    await audit(c, a, hide ? 'rank.hide' : 'rank.show', `${u.nickname}(${u.login_id || u.id.slice(0, 8)})`, why ? { reason: why } : null, ip);
+    return { ok: true };
+  });
+}
+
 /* ───────── 라우팅 ───────── */
 const R = [
   ['GET', '/me', (a) => ({ me: pub(a) })],
@@ -727,6 +781,8 @@ const R = [
   ['GET', '/stats/quiz', (a, b, qs) => quizStats(a, qs)],
   ['GET', '/stats/users', (a, b, qs) => userStats(a, qs)],
   ['GET', '/stats/learning', (a, b, qs) => learnStats(a, qs)],
+  ['GET', '/rank', (a, b, qs) => rankAdmin(a, qs)],
+  ['POST', '/rank/hide', (a, b, qs, id, ip) => rankHide(a, b, ip)],
 ].map(([m, p, h]) => ({ m, re: new RegExp('^/api/admin' + p.replace(':id', '(\\d{1,9})') + '$'), h }));
 
 // index.mjs 에서 호출: 응답 본문(객체)을 돌려주거나 HttpError 를 던짐

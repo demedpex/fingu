@@ -29,6 +29,8 @@ const JOBS = {
   r_medal: { refs: ["o_star.webp", "o_coin.webp"], prompt: `A 3D icon of a round gold medal with a sky-blue ribbon, a cute penguin face embossed on the medal. ${ICON}`, ar: "1:1", cut: true },
   r_gift: { refs: ["o_box.webp", "o_star.webp"], prompt: `A 3D icon of a cute gift box with a pink ribbon bow, lid slightly popping open with golden light and sparkles coming out. ${ICON}`, ar: "1:1", cut: true },
   r_crown: { refs: ["o_star.webp", "o_coin.webp"], prompt: `A 3D icon of a small cute golden crown with colorful round gems. ${ICON}`, ar: "1:1", cut: true },
+  r_crown2: { refs: ["r_crown.webp", "o_coin.webp"], prompt: `A 3D icon of the exact same cute crown shape as the first reference, but made of shiny polished silver metal with sky-blue and white round gems. ${ICON}`, ar: "1:1", cut: true },
+  r_crown3: { refs: ["r_crown.webp", "o_coin.webp"], prompt: `A 3D icon of the exact same cute crown shape as the first reference, but made of shiny warm bronze copper metal with orange and pink round gems. ${ICON}`, ar: "1:1", cut: true },
   r_heart: { refs: ["o_star.webp", "e_smile.webp"], prompt: `A 3D icon of a glossy puffy pink heart with a small white highlight and two tiny sparkles. ${ICON}`, ar: "1:1", cut: true },
   r_fire: { refs: ["o_star.webp", "o_coin.webp"], prompt: `A 3D icon of a cute orange flame (streak fire) with a happy little face. ${ICON}`, ar: "1:1", cut: true },
   r_sparkle: { refs: ["o_star.webp"], prompt: `A 3D icon of three glossy four-pointed sparkle stars, yellow, pink and sky-blue, grouped together. ${ICON}`, ar: "1:1", cut: true },
