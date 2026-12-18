@@ -5,6 +5,7 @@ import { createReadStream } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { routes, HttpError } from './api.mjs';
+import { adminApi, mediaGet, adminOk } from './admin.mjs';
 import { createHash } from 'node:crypto';
 
 // 화면설계서 비밀번호 (데모용 간단 잠금)
@@ -30,10 +31,10 @@ const json = (res, code, body) => {
   res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(JSON.stringify(body ?? null));
 };
-const readBody = async (req) => {
+const readBody = async (req, max = 1e5) => {
   if (process.env.VERCEL && 'body' in req) { const b = req.body; return typeof b === 'string' ? (b ? JSON.parse(b) : {}) : (b || {}); } // Vercel 이 미리 읽어둔 본문
   let s = '';
-  for await (const ch of req) { s += ch; if (s.length > 1e5) throw new HttpError(413, '요청이 너무 커요'); }
+  for await (const ch of req) { s += ch; if (s.length > max) throw new HttpError(413, '요청이 너무 커요'); }
   try { return s ? JSON.parse(s) : {}; } catch { throw new HttpError(400, '잘못된 요청'); }
 };
 async function serveFile(res, base, rel, cache, req) {
@@ -59,6 +60,14 @@ export async function handler(req, res) {
   const url = new URL(req.url, 'http://x');
   const path = decodeURIComponent(url.pathname);
   try {
+    const mm = req.method === 'GET' && path.match(/^\/api\/media\/(\d{1,9})$/);
+    if (mm) { // 관리자가 올린 그림 (내용이 바뀌지 않으니 오래 캐시)
+      const m = await mediaGet(mm[1]);
+      if (!m) return json(res, 404, { error: '없는 그림' });
+      res.writeHead(200, { 'content-type': m.mime, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
+      return res.end(m.data);
+    }
+    if (path.startsWith('/api/admin/')) return json(res, 200, await adminApi(req, res, path, url.searchParams, readBody));
     if (path.startsWith('/api/')) {
       for (const r of routes) {
         if (r.m !== req.method) continue;
@@ -79,11 +88,20 @@ export async function handler(req, res) {
     if (path.startsWith('/assets/') && await serveFile(res, join(ROOT, 'assets'), path.slice(8), 'public, max-age=86400', req)) return;
     if ((path === '/spec' || path === '/spec/') && !specOk(req)) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(SPEC_GATE); }
     if (path === '/spec' && await serveFile(res, ROOT, '핀구_화면설계서.html', 'no-cache')) return;
+    if (path === '/admin-spec') { // 관리자 화면설계서 — 관리자 로그인한 사람만
+      res.setHeader('x-robots-tag', 'noindex');
+      if (!(await adminOk(req))) { res.writeHead(302, { location: '/admin', 'cache-control': 'no-store' }); return res.end(); }
+      if (await serveFile(res, ROOT, '핀구_관리자_화면설계서.html', 'no-store')) return;
+    }
     if (path.startsWith('/classic')) { // 이전 바닐라 버전
       const r = path.slice(9) || 'index.html';
       if (await serveFile(res, join(ROOT, 'app'), r, 'no-cache')) return;
     }
     const DIST = join(ROOT, 'web', 'dist');
+    if (path === '/admin' || path.startsWith('/admin/')) { // 관리자 웹 (SPA)
+      res.setHeader('x-robots-tag', 'noindex'); res.setHeader('x-frame-options', 'DENY');
+      if (await serveFile(res, DIST, 'admin.html', 'no-cache')) return;
+    }
     const rel = path === '/' ? 'index.html' : path.slice(1);
     if (await serveFile(res, DIST, rel, rel.startsWith('assets-') || rel.startsWith('_v/') ? 'public, max-age=31536000, immutable' : 'no-cache')) return;
     if (!extname(path) && await serveFile(res, DIST, 'index.html', 'no-cache')) return; // SPA

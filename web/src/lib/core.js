@@ -1,7 +1,7 @@
 // 핀구 core — 유틸 · API · 전역 상태(ME) · 데이터 훅
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-export const A = (n) => '/assets/' + n + (n.startsWith('bg_') ? '.jpg' : '.webp');
+export const A = (n) => (n?.startsWith('up_') ? '/api/media/' + n.slice(3) : '/assets/' + n + (n.startsWith('bg_') ? '.jpg' : '.webp'));
 export const V = (n) => '/assets/' + n + '.mp4';
 export const won = (n) => (n < 0 ? '-' : '') + Math.abs(Math.round(n || 0)).toLocaleString('ko-KR');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

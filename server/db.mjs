@@ -3,7 +3,7 @@ import pg from 'pg';
 
 // Vercel·Neon 연동은 POSTGRES_URL 이나 접두사 붙은 이름(예: NEON_DATABASE_URL)으로 넣기도 함
 const E = process.env;
-const DB_URL = E.DATABASE_URL || E.POSTGRES_URL || E[Object.keys(E).find((k) => /_DATABASE_URL$/.test(k) && !/UNPOOLED/.test(k))] || E[Object.keys(E).find((k) => /_POSTGRES_URL$/.test(k))];
+export const DB_URL = E.DATABASE_URL || E.POSTGRES_URL || E[Object.keys(E).find((k) => /_DATABASE_URL$/.test(k) && !/UNPOOLED/.test(k))] || E[Object.keys(E).find((k) => /_POSTGRES_URL$/.test(k))];
 if (!DB_URL) throw new Error('DATABASE_URL 없음 — 로컬은 .env.local, Vercel 은 Settings → Environment Variables 확인 (설정 후 Redeploy)');
 
 // date 컬럼은 문자열('2026-05-16') 그대로 — 타임존 밀림 방지

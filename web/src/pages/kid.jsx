@@ -108,7 +108,7 @@ function KHome() {
         <div className="between mt24 sech"><b className="h3">오늘의 퀴즈</b><button className="more" onClick={() => go('k_quiz', {}, 'tab')}>전체 보기</button></div>
         <div className="hdeck mt8">{(todo.length ? todo : quiz).map((q, i) => (
           <button key={q.id} className={cx('hq tap', q.correct && 'done')} style={{ background: QCOLORS[(q.tile - 1) % 8], animationDelay: i * 70 + 'ms' }} onClick={() => go('quiz', { id: q.id })}>
-            <span className="ch">{q.category}</span><Img n={QIMG[q.category] || 'o_q'} /><div className="tt">{q.kind === 'ox' ? 'OX 퀴즈' : q.kind === 'essay' ? '나의 생각' : '골라봐!'}</div><div className="dd">{q.question}</div></button>))}</div>
+            <span className="ch">{q.category}</span><Img n={q.image || QIMG[q.category] || 'o_q'} /><div className="tt">{q.kind === 'ox' ? 'OX 퀴즈' : q.kind === 'essay' ? '나의 생각' : '골라봐!'}</div><div className="dd">{q.question}</div></button>))}</div>
         <div className="between mt16 sech"><b className="h3">모으기</b><button className="more" onClick={() => go('k_moa', {}, 'tab')}>전체 보기</button></div>
         {act.length ? act.slice(0, 2).map((g) => <GoalRow key={g.id} g={g} />) : <button className="card tap mt12 row" style={{ width: '100%' }} onClick={() => go('goal_new')}><Img n="o_piggycoin" style={{ width: 48 }} /><div className="grow" style={{ textAlign: 'left' }}><b>갖고 싶은 게 있어?</b><div className="cap">목표를 정하고 돈을 모아봐</div></div><Chev /></button>}
         <Missions me={me} list={MISSIONS_KID} onAct={missionGo} />
@@ -655,7 +655,7 @@ function KoreaMap({ qs, cur, avatar }) {
       {qs.slice(0, 8).map((q, i) => {
         const [n, x, y, side] = KCITY[i];
         return (<button key={q.id} className={cx('kpin', side && 'side', q.correct && 'done', q === cur && 'cur', q.correct === false && 'wrong', q.category === 'BONUS' && 'bonus')} style={{ left: x / KW * 100 + '%', top: y / KH * 100 + '%' }} onClick={() => go('quiz', { id: q.id })}>
-          <span className="kdot"><Img n={q.correct ? 'i_check' : QIMG[q.category] || 'o_q'} /></span>
+          <span className="kdot"><Img n={q.correct ? 'i_check' : q.image || QIMG[q.category] || 'o_q'} /></span>
           <span className="ktx"><span className="kname"><em>{i + 1}</em>{n}</span><span className="ktopic">{qCat(q)}</span></span></button>);
       })}
       <Img n={avatar} className="kpawn" style={{ left: pc[1] / KW * 100 + '%', top: pc[2] / KH * 100 + '%' }} />
@@ -668,6 +668,7 @@ function KQuiz() {
   const [tab, setTab] = useState(() => sessionStorage.getItem('fg_qtab') || 'map');
   const pick = (t) => { sessionStorage.setItem('fg_qtab', t); setTab(t); };
   if (!qs || !me) return <Screen h={<TopBar title="퀴즈" />}><Skel /></Screen>;
+  if (!qs.length) return <Screen h={<TopBar title="퀴즈" />} bodyCls="quizbg"><div className="pad mt16"><Say img="p_think">새 퀴즈판을 준비하고 있어요. 조금만 기다려 줘!</Say></div></Screen>;
   const cur = qs.find((q) => !q.correct), solved = qs.filter((q) => q.correct).length;
   const ci = cur ? qs.indexOf(cur) : -1;
   return (
@@ -679,7 +680,7 @@ function KQuiz() {
           {cur ? <button className="btn big shine mt8" onClick={() => go('quiz', { id: cur.id })}>{KCITY[ci]?.[0] || ci + 1}에서 '{qCat(cur)}' 풀기</button> : <div className="mt16"><Say img="p_trophy">전국 여행 완주! 이번 달 퀴즈를 모두 풀었어</Say></div>}
           <div className="sub mt8 center">정답마다 30 EXP · 틀리면 힌트를 보고 다시 도전해요</div>
         </> : <div className="qlist mt12">{qs.map((q, i) => (
-          <button key={q.id} className={cx('qrow tap', q === cur && 'cur')} onClick={() => go('quiz', { id: q.id })}><span className="qi" style={{ background: QCOLORS[(q.tile - 1) % 8] + '22' }}><Img n={QIMG[q.category] || 'o_q'} /></span>
+          <button key={q.id} className={cx('qrow tap', q === cur && 'cur')} onClick={() => go('quiz', { id: q.id })}><span className="qi" style={{ background: QCOLORS[(q.tile - 1) % 8] + '22' }}><Img n={q.image || QIMG[q.category] || 'o_q'} /></span>
             <span className="grow"><span className="qc"><em>{KCITY[i]?.[0] || q.tile + '번'}</em>{q.kind === 'ox' ? 'OX 퀴즈' : q.kind === 'essay' ? '나의 생각' : '골라봐'}</span><b>{qCat(q)}</b></span>
             {q.correct ? <span className="qst ok">완료</span> : q.correct === false ? <span className="qst no">다시 도전</span> : <span className="qst">풀기</span>}</button>))}</div>}
       </div>
@@ -727,7 +728,7 @@ function Quiz({ p }) {
   const optCls = (v) => cx('gopt', res && String(v) === String(res.answer) && 'ok', res && !res.correct && pick === String(v) && 'no', pick === String(v) && 'sel');
   return (
     <Screen h={<Hdr t="" />} bodyCls="quizbg">
-      <div className="pad stg"><div className="qhead"><div className="qtt"><div className="qcat">{qCat(q)}</div><div className="qmeta"><span className="qn">{q.tile}번 칸</span><span className="qchip" style={{ background: col }}>{KIND[q.kind] || '퀴즈'}</span></div></div><Img n={QIMG[q.category] || 'o_q'} className="bob qimg" /></div>
+      <div className="pad stg"><div className="qhead"><div className="qtt"><div className="qcat">{qCat(q)}</div><div className="qmeta"><span className="qn">{q.tile}번 칸</span><span className="qchip" style={{ background: col }}>{KIND[q.kind] || '퀴즈'}</span></div></div><Img n={q.image || QIMG[q.category] || 'o_q'} className="bob qimg" /></div>
         <div className={cx('qtext', q.kind === 'essay' && 'sm')}>{q.question}</div>
         {hint && !res && <div className="qhint mt12"><span>힌트</span>{hint}</div>}
         {q.correct && !res && <div className="explain mt16"><Img n="p_cheer" /><div><b className="grn">이미 맞힌 문제예요!</b><div className="ex">{q.explanation}</div></div></div>}

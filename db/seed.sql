@@ -80,3 +80,8 @@ SELECT n, (100 * power(n - 1, 1.5))::int,
        CASE n WHEN 5 THEN '알뜰 탐험가' WHEN 12 THEN '꾸준한 저축왕' END,
        (SELECT id FROM items i WHERE i.kind <> 'title' AND i.unlock_level = n LIMIT 1)
 FROM generate_series(1, 30) n;
+
+-- ---------- 기본 퀴즈판 (관리자에서 새 판을 만들 수 있음) ----------
+INSERT INTO quiz_sets (title, month, status, published_at)
+  SELECT '2026년 5월 · 첫 금융 여행', '2026-05', 'published', now() WHERE NOT EXISTS (SELECT 1 FROM quiz_sets WHERE month = '2026-05');
+UPDATE quizzes q SET set_id = (SELECT id FROM quiz_sets s WHERE s.month = q.month ORDER BY id LIMIT 1) WHERE q.set_id IS NULL;

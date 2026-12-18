@@ -19,7 +19,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const START = { kid: 100000, parent: 500000 };
 const MOCK_START = 50000;   // 보호자가 주식 탐정을 허락할 때 기본 투자금
 const REFILL_UNDER = 10000; // 모의투자금이 이 아래로 떨어지면 다시 채워달라고 할 수 있어요
-const QUIZ_MONTH = '2026-05';
 const CYCLE_DAYS = { weekly: 7, biweekly: 14, monthly: 30 };
 const AVATARS = ['p_main', 'p_plain', 'p_redhat', 'p_sun', 'p_glass_smile', 'p_det', 'p_party', 'p_flower', 'p_family'];
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -30,7 +29,17 @@ async function ctx(c, uid, lock = false) {
   const u = await q1(c, `SELECT u.*, f.game_date, f.name AS family_name, f.is_demo
     FROM users u JOIN families f ON f.id = u.family_id WHERE u.id = $1 ${lock ? 'FOR UPDATE OF f' : ''}`, [uid]);
   if (!u) throw new HttpError(401, '체험 정보가 없어요');
+  seen(u.id);
   return u;
+}
+// 마지막 접속 시각 (관리자 통계용) — 5분에 한 번만 기록
+const SEEN = new Map();
+function seen(id) {
+  const now = Date.now();
+  if (now - (SEEN.get(id) || 0) < 300000) return;
+  SEEN.set(id, now);
+  if (SEEN.size > 5000) SEEN.clear();
+  pool.query('UPDATE users SET last_seen_at = now() WHERE id = $1', [id]).catch(() => {});
 }
 async function member(c, me, id) {
   if (!id || id === me.id) return me;
@@ -116,8 +125,8 @@ const normId = (v) => String(v ?? '').trim().toLowerCase();
 const idErr = (id) => (!id ? '아이디를 입력해 주세요' : ID_RE.test(id) ? null : '영문 소문자·숫자·_ 로 4~16자');
 const pwErr = (pw) => (typeof pw !== 'string' || pw.length < 4 ? '비밀번호는 4자 이상이에요' : pw.length > 32 ? '비밀번호는 32자까지예요' : null);
 const nickErr = (n) => (!n ? '닉네임을 입력해 주세요' : n.length > 12 ? '닉네임은 12자까지예요' : null);
-const hashPw = (pw) => { const salt = randomBytes(16); return salt.toString('hex') + ':' + scryptSync(pw, salt, 32).toString('hex'); };
-const checkPw = (pw, h) => {
+export const hashPw = (pw) => { const salt = randomBytes(16); return salt.toString('hex') + ':' + scryptSync(pw, salt, 32).toString('hex'); };
+export const checkPw = (pw, h) => {
   const [salt, key] = String(h || '').split(':');
   if (!salt || !key) return false;
   const a = scryptSync(pw, Buffer.from(salt, 'hex'), 32), b = Buffer.from(key, 'hex');
@@ -510,27 +519,36 @@ async function goalReflect(uid, b, id) {
 }
 
 /* ───────── 퀴즈 ───────── */
+// 지금 풀 퀴즈판: 가족 날짜의 달까지 발행된 판 중 가장 최근 것, 같은 달이면 내 나이대 전용 판 먼저
+export const liveSetSql = `SELECT id FROM quiz_sets WHERE status = 'published' AND (age_band IS NULL OR age_band = $2)
+  ORDER BY (month <= $1) DESC, CASE WHEN month <= $1 THEN month END DESC, month, (age_band IS NULL), id DESC LIMIT 1`;
 async function quizBoard(uid) {
   const c = await pool.connect();
   try {
     const me = await ctx(c, uid);
-    return qa(c, `SELECT q.id, q.tile, q.category, q.kind, q.question, q.options, q.exp, a.correct, a.answer AS my_answer,
+    const set = await q1(c, liveSetSql, [me.game_date.slice(0, 7), me.age_band || null]);
+    if (!set) return [];
+    return qa(c, `SELECT q.id, q.tile, q.category, q.kind, q.question, q.options, q.exp, q.image, a.correct, a.answer AS my_answer,
         CASE WHEN a.id IS NOT NULL THEN q.answer END AS answer, CASE WHEN a.id IS NOT NULL THEN q.explanation END AS explanation
-      FROM quizzes q LEFT JOIN LATERAL (SELECT * FROM quiz_answers x WHERE x.quiz_id = q.id AND x.user_id = $1 ORDER BY x.correct DESC, x.created_at DESC LIMIT 1) a ON true
-      WHERE q.month = $2 ORDER BY q.tile`, [me.id, QUIZ_MONTH]);
+      FROM quizzes q LEFT JOIN LATERAL (SELECT * FROM quiz_answers x WHERE x.quiz_id = q.id AND x.user_id = $1 AND NOT x.retry ORDER BY x.correct DESC, x.created_at DESC LIMIT 1) a ON true
+      WHERE q.set_id = $2 ORDER BY q.tile`, [me.id, set.id]);
   } finally { c.release(); }
 }
 async function quizAnswer(uid, b, id) {
   return tx(async (c) => {
     const me = await ctx(c, uid);
-    const q = await q1(c, 'SELECT * FROM quizzes WHERE id = $1', [int(id, 1, 1e6, '퀴즈')]);
+    const q = await q1(c, `SELECT q.* FROM quizzes q JOIN quiz_sets s ON s.id = q.set_id WHERE q.id = $1 AND s.status IN ('published', 'archived')`, [int(id, 1, 1e6, '퀴즈')]);
     if (!q) bad('없는 퀴즈예요');
     const ans = str(b.answer, 300); if (!ans) bad('답을 골라 주세요');
     const correct = q.kind === 'essay' ? ans.length >= 5 : ans === q.answer;
-    // 첫 오답이면 정답을 알려주지 않고 힌트만 주고 다시 고르게 해요
-    if (!correct && q.hint && b.attempt === 1) return { correct: false, retry: true, hint: q.hint };
-    const prev = await q1(c, 'SELECT bool_or(correct) AS ok, count(*)::int n FROM quiz_answers WHERE user_id = $1 AND quiz_id = $2', [me.id, q.id]);
-    await c.query('INSERT INTO quiz_answers (user_id, quiz_id, answer, correct, in_review, game_date) VALUES ($1,$2,$3,$4,$5,$6)', [me.id, q.id, ans, correct, !correct, me.game_date]);
+    const attempt = b.attempt === 2 ? 2 : 1;
+    // 첫 오답이면 정답을 알려주지 않고 힌트만 주고 다시 고르게 해요 (힌트 효과 통계용으로 기록만 남김)
+    if (!correct && q.hint && b.attempt === 1) {
+      await c.query('INSERT INTO quiz_answers (user_id, quiz_id, answer, correct, game_date, attempt, retry) VALUES ($1,$2,$3,false,$4,1,true)', [me.id, q.id, ans, me.game_date]);
+      return { correct: false, retry: true, hint: q.hint };
+    }
+    const prev = await q1(c, 'SELECT bool_or(correct) AS ok, count(*)::int n FROM quiz_answers WHERE user_id = $1 AND quiz_id = $2 AND NOT retry', [me.id, q.id]);
+    await c.query('INSERT INTO quiz_answers (user_id, quiz_id, answer, correct, in_review, game_date, attempt) VALUES ($1,$2,$3,$4,$5,$6,$7)', [me.id, q.id, ans, correct, !correct, me.game_date, attempt]);
     let exp = { exp: 0 };
     if (!prev.ok) exp = await addExp(c, me, correct ? q.exp : (prev.n ? 0 : 10), 'quiz', me.game_date);
     await mission(c, me.family_id, 'quiz');
@@ -966,7 +984,7 @@ async function report(uid, qs) {
     const cats = await qa(c, `SELECT category, sum(price)::int amount, count(*)::int n FROM purchases WHERE kid_id = $1 GROUP BY category ORDER BY 2 DESC`, [kid.id]);
     const nw = await q1(c, `SELECT COALESCE(sum(price) FILTER (WHERE need_want='need'),0)::int need, COALESCE(sum(price) FILTER (WHERE need_want='want'),0)::int want FROM purchases WHERE kid_id = $1`, [kid.id]);
     const quiz = await q1(c, `SELECT count(DISTINCT quiz_id)::int tried, count(DISTINCT quiz_id) FILTER (WHERE correct)::int correct, count(*)::int answers,
-      count(*) FILTER (WHERE correct)::int right_answers FROM quiz_answers WHERE user_id = $1`, [kid.id]);
+      count(*) FILTER (WHERE correct)::int right_answers FROM quiz_answers WHERE user_id = $1 AND NOT retry`, [kid.id]);
     const goals = await q1(c, `SELECT count(*)::int total, count(*) FILTER (WHERE status IN ('success','purchased'))::int success, count(*) FILTER (WHERE status='active')::int active,
       COALESCE(sum(saved),0)::int saved FROM goals WHERE kid_id = $1`, [kid.id]);
     const stock = await q1(c, `SELECT count(*)::int cases, count(*) FILTER (WHERE success)::int success FROM detective_notes WHERE user_id = $1`, [kid.id]);
@@ -978,8 +996,8 @@ async function report(uid, qs) {
     const exp = await qa(c, `SELECT source, sum(amount)::int v FROM exp_events WHERE user_id = $1 GROUP BY source`, [kid.id]);
     const top = await qa(c, `SELECT p.name, p.image icon, count(*)::int n, sum(pu.price)::int amount FROM purchases pu JOIN products p ON p.id = pu.product_id WHERE pu.kid_id = $1 GROUP BY p.name, p.image ORDER BY 3 DESC, 4 DESC LIMIT 5`, [kid.id]);
     const weeks = await qa(c, `SELECT to_char(date_trunc('week', game_date), 'YYYY-MM-DD') wk, sum(price)::int amount FROM purchases WHERE kid_id = $1 AND game_date > $2::date - 35 GROUP BY 1 ORDER BY 1`, [kid.id, me.game_date]);
-    const qcat = await qa(c, `SELECT q.category, count(*)::int n, count(*) FILTER (WHERE a.correct)::int ok FROM quiz_answers a JOIN quizzes q ON q.id = a.quiz_id WHERE a.user_id = $1 GROUP BY 1 ORDER BY 2 DESC`, [kid.id]);
-    const qdays = (await qa(c, `SELECT DISTINCT game_date::text d FROM quiz_answers WHERE user_id = $1 AND game_date > $2::date - 7`, [kid.id, me.game_date])).map((r) => r.d);
+    const qcat = await qa(c, `SELECT q.category, count(*)::int n, count(*) FILTER (WHERE a.correct)::int ok FROM quiz_answers a JOIN quizzes q ON q.id = a.quiz_id WHERE a.user_id = $1 AND NOT a.retry GROUP BY 1 ORDER BY 2 DESC`, [kid.id]);
+    const qdays = (await qa(c, `SELECT DISTINCT game_date::text d FROM quiz_answers WHERE user_id = $1 AND NOT retry AND game_date > $2::date - 7`, [kid.id, me.game_date])).map((r) => r.d);
     return { kid: { id: kid.id, nickname: kid.nickname, avatar: kid.avatar, level: kid.level, title: kid.title }, gameDate: me.game_date,
       spend: { cats, ...nw, total: nw.need + nw.want, top, weeks }, quiz: { ...quiz, cats: qcat, days: qdays }, goals, stock: { ...stock, pnl: pnl.v }, diaries, income: income.income, exp };
   } finally { c.release(); }

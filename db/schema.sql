@@ -506,3 +506,100 @@ ALTER TABLE link_requests ADD COLUMN IF NOT EXISTS kind varchar(10) NOT NULL DEF
 ALTER TABLE link_requests ADD COLUMN IF NOT EXISTS invited_by uuid REFERENCES users(id) ON DELETE CASCADE;
 DROP INDEX IF EXISTS link_req_pending_uq;
 CREATE UNIQUE INDEX IF NOT EXISTS link_req_pending_uq2 ON link_requests(requester_id, family_id) WHERE status = 'pending';
+
+-- ============================================================
+-- 13. 관리자 (ADM) — 관리자 계정은 앱 회원과 완전히 분리
+-- ============================================================
+CREATE TABLE IF NOT EXISTS admin_users (
+  id            serial PRIMARY KEY,
+  login_id      varchar(32) NOT NULL UNIQUE,
+  name          varchar(20) NOT NULL,
+  role          varchar(10) NOT NULL CHECK (role IN ('super', 'editor', 'cs', 'analyst')),  -- 최고 관리자 / 콘텐츠 편집자 / 운영(CS) / 분석가
+  pw_hash       text NOT NULL,
+  must_change   boolean NOT NULL DEFAULT true,     -- 임시 비밀번호 → 첫 로그인 때 바꾸기
+  otp_secret    text,                              -- 2단계 인증(TOTP) 키, 켜면 로그인 때 6자리 코드 필요
+  active        boolean NOT NULL DEFAULT true,
+  token_ver     int NOT NULL DEFAULT 1,            -- 비밀번호 변경·잠금 시 올려서 기존 로그인 끊기
+  last_login_at timestamptz,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS admin_audit_logs (    -- 고치거나 지울 수 없는 기록 (API 없음)
+  id          bigserial PRIMARY KEY,
+  admin_id    int REFERENCES admin_users(id),
+  action      varchar(30) NOT NULL,                -- login / quiz_save / set_publish / admin_create …
+  target      varchar(80),
+  detail      jsonb,                               -- {before, after} 또는 사유
+  ip          varchar(64),
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS audit_created_idx ON admin_audit_logs(created_at DESC);
+
+-- 퀴즈판: 달·나이대별로 여러 판을 만들고 작성 → 검수 → 발행 → 보관
+CREATE TABLE IF NOT EXISTS quiz_sets (
+  id           serial PRIMARY KEY,
+  title        varchar(40) NOT NULL,
+  month        char(7) NOT NULL,                   -- 적용 달 (가족 game_date 기준)
+  age_band     age_band,                           -- NULL = 전체
+  status       varchar(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'review', 'published', 'archived')),
+  memo         varchar(200),                       -- 반려 사유 등
+  created_by   int REFERENCES admin_users(id),
+  updated_by   int REFERENCES admin_users(id),
+  published_at timestamptz,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS quiz_sets_live_uq ON quiz_sets(month, age_band) WHERE status = 'published' AND age_band IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS quiz_sets_live_all_uq ON quiz_sets(month) WHERE status = 'published' AND age_band IS NULL;
+ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS set_id int REFERENCES quiz_sets(id) ON DELETE CASCADE;
+ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS image varchar(40);         -- 없으면 주제별 기본 그림
+ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE quizzes ALTER COLUMN category TYPE varchar(20);
+ALTER TABLE quizzes DROP CONSTRAINT IF EXISTS quizzes_month_tile_key;
+CREATE UNIQUE INDEX IF NOT EXISTS quizzes_set_tile_uq ON quizzes(set_id, tile);
+INSERT INTO quiz_sets (title, month, status, published_at)
+  SELECT '2026년 5월 · 첫 금융 여행', '2026-05', 'published', now() WHERE NOT EXISTS (SELECT 1 FROM quiz_sets);
+UPDATE quizzes q SET set_id = (SELECT id FROM quiz_sets s WHERE s.month = q.month ORDER BY id LIMIT 1) WHERE q.set_id IS NULL;
+
+-- 풀이 기록: 힌트 받은 첫 오답도 남겨서 힌트 효과를 잴 수 있게
+ALTER TABLE quiz_answers ADD COLUMN IF NOT EXISTS attempt smallint NOT NULL DEFAULT 1;   -- 1=첫 시도, 2=힌트 본 뒤
+ALTER TABLE quiz_answers ADD COLUMN IF NOT EXISTS retry boolean NOT NULL DEFAULT false;  -- 힌트로 이어진 첫 오답 (최종 답 아님)
+CREATE INDEX IF NOT EXISTS quiz_ans_quiz_idx ON quiz_answers(quiz_id);
+-- 활동 회원 집계용
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at timestamptz;
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS fail_count int NOT NULL DEFAULT 0;
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS locked_until timestamptz;
+
+-- 관리자가 올린 그림 (퀴즈 등). 서버리스라 파일 대신 DB에 보관 · 앱에는 /api/media/:id 로 제공
+CREATE TABLE IF NOT EXISTS media (
+  id          serial PRIMARY KEY,
+  name        varchar(80),                       -- 원래 파일 이름
+  mime        varchar(20) NOT NULL,              -- image/webp · png · jpeg · gif
+  data        bytea NOT NULL,                    -- 브라우저에서 600px 이하로 줄여서 올려요
+  bytes       int NOT NULL,
+  w           int, h int,
+  created_by  int REFERENCES admin_users(id),
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE media ADD COLUMN IF NOT EXISTS title varchar(40);               -- 그림 이름 (관리자용)
+ALTER TABLE media ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true; -- 사용여부: 꺼두면 그림 고르기에 안 보여요
+
+-- 예비 문제 은행: 퀴즈판에 가져다 쓸 문제 모음. 사용여부(active)가 켜진 것만 편집 화면에서 고를 수 있어요
+CREATE TABLE IF NOT EXISTS quiz_bank (
+  id           serial PRIMARY KEY,
+  category     varchar(20) NOT NULL,
+  kind         varchar(10) NOT NULL CHECK (kind IN ('ox', 'choice', 'essay')),
+  question     varchar(120) NOT NULL,
+  options      jsonb,
+  answer       varchar(200) NOT NULL,
+  explanation  varchar(160) NOT NULL,
+  hint         varchar(120),
+  exp          int NOT NULL DEFAULT 30,
+  image        varchar(40),
+  active       boolean NOT NULL DEFAULT true,   -- 사용여부
+  memo         varchar(100),                    -- 관리자 메모 (예: 추천 나이대, 출처)
+  used         int NOT NULL DEFAULT 0,          -- 퀴즈판에 가져다 쓴 횟수
+  created_by   int REFERENCES admin_users(id),
+  updated_by   int REFERENCES admin_users(id),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);
