@@ -299,6 +299,14 @@ function Noti() {
   );
 }
 
+// 보호자가 없는 아이: 보호자가 필요한 기능 앞에서 가족 연결로 안내
+export const hasParent = (me) => !!me?.members?.some((m) => m.role === 'parent');
+export const needParent = async (me, why) => {
+  if (hasParent(me)) return true;
+  if (await confirmBox('먼저 보호자와 연결해요', why, '가족 연결하러 가기', 'p_family')) go('family');
+  return false;
+};
+
 /* ── 가족 연결 ── */
 function Family() {
   const me = useMe();
@@ -357,7 +365,8 @@ function Family() {
           <div key={m.id} className="row" style={{ padding: '8px 0' }}><Ava m={m} />
             <b className="grow">{m.nickname}{m.id === me.user.id && <> <span className="chip bl" style={{ height: 22 }}>나</span></>}</b>{m.is_bot && <span className="chip">체험용</span>}<span className="cap">{m.role === 'kid' ? '아이' : '보호자'}</span>
             {parent && m.role === 'kid' && !m.is_bot && <button className="btn xs gray" style={{ marginLeft: 8 }} onClick={() => unlink(m)}>연결 끊기</button>}</div>))}</div>
-          {parent && <div className="cap mt8">아이가 여러 명이면 모두 연결해서 한 번에 관리할 수 있어요</div>}</div>
+          {parent && <div className="cap mt8">아이가 여러 명이면 모두 연결해서 한 번에 관리할 수 있어요</div>}
+          {!parent && !linked && <div className="cap mt8">보호자와 연결하면 용돈 요청 · 모으기 · 용돈 계약서 · 주식 탐정을 함께 할 수 있어요</div>}</div>
         {linked ? <div className="card mt12"><div className="sub">보호자와 연결돼 있어요. 다른 가족으로 옮기려면 보호자가 먼저 연결을 끊어야 해요.</div></div> : <>
           <div className="card mt12"><div className="h3">아이디로 찾기</div><div className="sub mt4">{parent ? '아이 아이디를 입력하고 초대를 보내요. 아이가 수락하면 연결돼요' : '보호자 아이디를 입력하고 연결을 요청해요. 보호자가 승인하면 연결돼요'}</div>
             <div className="srch mt12"><input ref={qref} className="inp" placeholder="아이디" autoCapitalize="off" autoComplete="off" value={q} onChange={(e) => { setQ(e.target.value); setErr(''); setFound(null); }} onKeyDown={(e) => e.key === 'Enter' && search()} /><button className="btn sm" onClick={search}>찾기</button></div>
@@ -366,9 +375,9 @@ function Family() {
             {parent && f.sent?.length > 0 && <div className="mt16"><div className="cap">수락을 기다리는 초대</div>{f.sent.map((r) => (
               <div key={r.id} className="row mt8"><Ava m={r} /><b className="grow">{r.nickname}</b><span className="cap" style={{ marginRight: 8 }}><Img n="i_wait" className="ici" />대기 중</span><button className="btn xs gray" onClick={() => cancel(r.id)}>취소</button></div>))}</div>}
             {!parent && f.myRequest?.status === 'pending' && <div className="cap mt12" style={{ color: 'var(--orange)' }}><Img n="i_wait" className="ici" />보호자의 승인을 기다리는 중이에요</div>}</div>
-          <div className="card mt12 center"><div className="h3">가족 코드 보내기</div><div className="sub mt4">{parent ? '아이에게 코드를 알려주면 우리 가족으로 연결돼요' : '다른 보호자에게 코드를 알려주세요'}</div>
+          <div className="card mt12 center"><div className="h3">가족 코드 보내기</div><div className="sub mt4">{parent ? '아이에게 코드를 알려주면 우리 가족으로 연결돼요' : '보호자에게 코드를 알려주면 연결돼요'}</div>
             <div className="mt16">{code ? <><div className="code6">{code.split('').map((c, i) => <span key={i} style={{ animationDelay: i * 80 + 'ms' }}>{c}</span>)}</div><div className="cap mt12">24시간 동안 쓸 수 있어요</div></> : <button className="btn sm" onClick={make}>코드 만들기</button>}</div></div>
-          <div className="card mt12"><div className="h3">코드로 연결하기</div><div className="sub mt4">다른 가족에게 받은 6자리 코드를 입력해요</div>
+          <div className="card mt12"><div className="h3">코드로 연결하기</div><div className="sub mt4">{parent ? '다른 가족에게 받은 6자리 코드를 입력해요' : '보호자에게 받은 6자리 코드를 입력해요'}</div>
             <input ref={cref} className="codein mt12" maxLength={6} placeholder="······" autoComplete="off" value={cin} onChange={(e) => setCin(e.target.value.toUpperCase())} /><button className="btn mt12" onClick={join}>연결 요청</button></div>
         </>}
       </div>
@@ -398,6 +407,11 @@ function ContractBody() {
   });
   const sign = run(async () => { await api('/contract/sign', {}); setCf(null); await refresh(); stampSeal(); });
   const amt = run(async () => { const v = await numpadSheet({ title: '용돈 금액', max: 200000, quick: [1000, 5000, 10000], initial: cf.amount, img: 'o_money' }); if (v) set({ amount: Math.max(1000, v) }); });
+  if (kidMe && me && !hasParent(me) && !c) return (
+    <Screen h={<Hdr t="용돈 계약서" />} foot={<button className="btn" onClick={() => go('family')}>가족 연결하러 가기</button>}>
+      <div className="pad"><Empty img="p_family">보호자와 연결하면<br />용돈 계약서를 함께 쓸 수 있어요</Empty></div>
+    </Screen>
+  );
   if (c === undefined || !cf) return <Screen h={<Hdr t="용돈 계약서" />}><Skel /></Screen>;
   if (cf.edit) {
     return (

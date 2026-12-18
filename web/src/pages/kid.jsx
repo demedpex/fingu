@@ -6,7 +6,7 @@ import { sheet, closeSheet, toast, celebrate, confirmBox, numpadSheet, pickSheet
 import { Img, Hdr, TopBar, Say, Empty, Chev, Count, Skel, Screen, Bar, Grow, Jar, TypeWriter, Ico, LvProgress, actions } from '../lib/kit';
 import { confetti, sparks, floatText, rel, center, coinFly, stamp, flyImg, bump, shake, stickerBurst, hearts, achieve, peek, $ } from '../lib/fx';
 import { gotExp } from '../lib/game';
-import { MoreMenu, MOODS } from './shared';
+import { MoreMenu, MOODS, needParent } from './shared';
 import { cardOf, CardCover, CheerCard } from '../lib/cheer';
 import { RankMini } from './rank';
 
@@ -107,6 +107,7 @@ function KHome() {
   const [d] = useData(() => Promise.all([api('/quiz'), api('/goals'), api('/contract'), api('/rank').catch(() => null)]));
   const wal = useRef();
   const allowReq = run(async () => {
+    if (!(await needParent(me, '가족이 연결되면\n보호자에게 용돈을 요청할 수 있어요'))) return;
     const amount = await numpadSheet({ title: '얼마가 필요해?', sub: '보호자에게 용돈을 요청해요', max: 100000, quick: [1000, 3000, 5000], ok: '다음', img: 'p_think' });
     if (!amount) return;
     const reason = await pickSheet('왜 필요한지 알려줘', ['친구 생일 선물', '준비물 사기', '간식비가 부족해요', '모으기에 보태고 싶어요']);
@@ -134,7 +135,7 @@ function KHome() {
           <button key={q.id} className={cx('hq tap', q.correct && 'done')} style={{ background: QCOLORS[(q.tile - 1) % 8], animationDelay: i * 70 + 'ms' }} onClick={() => go('quiz', { id: q.id })}>
             <span className="ch">{q.category}</span><Img n={q.image || QIMG[q.category] || 'o_q'} /><div className="tt">{q.kind === 'ox' ? 'OX 퀴즈' : q.kind === 'essay' ? '나의 생각' : '골라봐!'}</div><div className="dd">{q.question}</div></button>))}</div>
         <div className="between mt16 sech"><b className="h3"><Img n="o_piggy" className="shi" />모으기</b><button className="more" onClick={() => go('k_moa', {}, 'tab')}>전체 보기<Chev /></button></div>
-        {act.length ? act.slice(0, 2).map((g) => <GoalRow key={g.id} g={g} />) : <button className="card tap mt12 row" style={{ width: '100%' }} onClick={() => go('goal_new')}><Img n="o_piggycoin" style={{ width: 48 }} /><div className="grow" style={{ textAlign: 'left' }}><b>갖고 싶은 게 있어?</b><div className="cap">목표를 정하고 돈을 모아봐</div></div><Chev /></button>}
+        {act.length ? act.slice(0, 2).map((g) => <GoalRow key={g.id} g={g} />) : <button className="card tap mt12 row" style={{ width: '100%' }} onClick={async () => (await needParent(me, '가족이 연결되면\n보호자와 함께 모으기를 시작할 수 있어요')) && go('goal_new')}><Img n="o_piggycoin" style={{ width: 48 }} /><div className="grow" style={{ textAlign: 'left' }}><b>갖고 싶은 게 있어?</b><div className="cap">목표를 정하고 돈을 모아봐</div></div><Chev /></button>}
         <Missions me={me} list={MISSIONS_KID} onAct={missionGo} />
         <div className="g2 mt12">
           <button className="card tap center htile d" onClick={() => go('diary')}><Img n="o_diary" /><b>소비일기</b><span>오늘 쓴 돈 적어 보기</span></button>
@@ -303,6 +304,7 @@ function Orders() {
 
 /* ── 모으기 ── */
 function KMoa() {
+  const me = useMe();
   const [gs] = useData(() => api('/goals'));
   if (!gs) return <Screen h={<TopBar title="모으기" />}><Skel /></Screen>;
   const act = gs.filter((g) => ['active', 'requested', 'success'].includes(g.status)), past = gs.filter((g) => !act.includes(g));
@@ -312,7 +314,7 @@ function KMoa() {
     <Screen h={<TopBar title="모으기" />}>
       <div className="pad stg"><div className="card row moahd"><i className="cn k1" /><i className="cn k2" /><Img n="o_piggycoin" className="bob" style={{ width: 76 }} /><div className="grow"><div className="cap">지금 모으는 돈</div><div className="h2"><Count n={total} id="moatotal" />원</div>{actN > 0 && <div className="moachip">{actN}개 목표를 모으는 중이에요</div>}</div></div>
         {act.length ? act.map((g) => <GoalRow key={g.id} g={g} />) : <div className="mt16"><Empty img="p_coinpig">아직 모으기가 없어요.<br />갖고 싶은 걸 정해볼까?</Empty></div>}
-        <button className="btn shine mt16" onClick={() => go('goal_new')} disabled={gs.filter((g) => ['active', 'requested'].includes(g.status)).length >= 3}>새 모으기 만들기</button>
+        <button className="btn shine mt16" onClick={async () => (await needParent(me, '가족이 연결되면\n보호자와 함께 모으기를 시작할 수 있어요')) && go('goal_new')} disabled={gs.filter((g) => ['active', 'requested'].includes(g.status)).length >= 3}>새 모으기 만들기</button>
         {past.length > 0 && <><div className="h3 mt24">지난 모으기</div>{past.map((g) => <GoalRow key={g.id} g={g} />)}</>}
         <div className="card mt24 moatip"><div className="row"><Img n="p_coinpig" className="bob" /><b>이렇게 모아 봐요</b></div>
           <ol>{[['r_gift', '갖고 싶은 걸 하나 정해요'], ['o_coin', '용돈이 생기면 조금씩 넣어요'], ['r_heart', '보호자가 응원 카드를 보내 줘요'], ['r_trophy', '다 모으면 짠! 살 수 있어요']].map(([im, t], i) => <li key={i} style={{ '--i': i }}><span className="no">{i + 1}</span><Img n={im} />{t}</li>)}</ol></div>

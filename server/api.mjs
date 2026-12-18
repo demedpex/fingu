@@ -427,6 +427,7 @@ async function saveContract(uid, b) {
     const payDow = int(b.payDow ?? 1, 0, 6, '요일');
     const rules = (Array.isArray(b.rules) ? b.rules : []).map((r) => str(r, 60)).filter(Boolean).slice(0, 5);
     const byParent = me.role === 'parent';
+    if (!byParent && !(await parentsOf(c, me.family_id)).length) bad('보호자와 연결해야 용돈 계약을 할 수 있어요');
     const old = await q1(c, `SELECT * FROM contracts WHERE kid_id = $1 AND status <> 'ended' FOR UPDATE`, [kid.id]);
     const snap = { amount, cycle, payDow, rules };
     let ct;
@@ -518,14 +519,15 @@ async function createGoal(uid, b) {
     const days = int(b.days, 3, 120, '기간');
     const help = int(b.help ?? 0, 0, target, '지원 요청 금액');
     const productId = b.productId ? int(b.productId, 1, 1e6, '상품') : null;
+    const ps = await parentsOf(c, me.family_id);
+    if (!ps.length) bad('보호자와 연결해야 모으기를 시작할 수 있어요');
     const active = (await q1(c, `SELECT count(*)::int n FROM goals WHERE kid_id=$1 AND status IN ('requested','active')`, [me.id])).n;
     if (active >= 3) bad('모으기는 최대 3개까지 진행할 수 있어요');
     const g = await q1(c, `INSERT INTO goals (kid_id, family_id, with_type, product_id, name, category, icon, target, help_amount, start_date, end_date, status, pending_change)
       VALUES ($1,$2,'parent',$3,$4,$5,$6,$7,0,$8,$9,'requested',$10) RETURNING *`,
     [me.id, me.family_id, productId, name, str(b.category, 10, '기타'), str(b.icon, 40, 'o_box'), target, me.game_date, addDays(me.game_date, days), JSON.stringify({ helpRequest: help })]);
     await mission(c, me.family_id, 'goal');
-    const ps = await parentsOf(c, me.family_id);
-    if (ps.length && !ps.some((p) => !p.is_bot)) {
+    if (!ps.some((p) => !p.is_bot)) {
       const ng = await approveGoal(c, g, ps[0], help, me.game_date);
       return { ...ng, autoApprovedBy: nm(ps[0]) };
     }
@@ -960,6 +962,8 @@ async function familyInfo(uid) {
 }
 async function approveLink(c, req, decider, gd) {
   const u = await q1(c, 'SELECT * FROM users WHERE id = $1 FOR UPDATE', [req.requester_id]);
+  if (u.family_id === req.family_id) bad('이미 같은 가족이에요');
+  await linkGuard(c, u);
   await c.query(`UPDATE link_requests SET status='approved', decided_by=$2, decided_at=now() WHERE id=$1`, [req.id, decider.id]);
   if (req.code) await c.query('UPDATE invite_codes SET used_at = now() WHERE code = $1', [req.code]);
   await c.query(`UPDATE link_requests SET status='canceled' WHERE requester_id = $1 AND status = 'pending' AND id <> $2`, [u.id, req.id]);
@@ -981,6 +985,7 @@ async function familyJoin(uid, b) {
     const req = await q1(c, 'INSERT INTO link_requests (code, family_id, requester_id) VALUES ($1,$2,$3) RETURNING *', [code, ic.family_id, me.id]);
     const target = await q1(c, 'SELECT game_date FROM families WHERE id = $1', [ic.family_id]);
     const ps = await parentsOf(c, ic.family_id);
+    if (me.role === 'kid' && !ps.length) bad('보호자에게 받은 코드로 연결해 주세요');
     if (!ps.some((p) => !p.is_bot)) {
       await approveLink(c, req, ps[0] || me, target.game_date);
       return { status: 'approved' };
@@ -990,9 +995,11 @@ async function familyJoin(uid, b) {
   });
 }
 // 이미 보호자와 연결된 아이는 다른 가족으로 옮기기 전에 연결을 끊어야 해요
+// 아이가 있는 보호자가 다른 가족으로 옮겨 가면 아이들만 남으니 막아요
 async function linkGuard(c, u) {
-  if (u.role !== 'kid') return;
-  if ((await parentsOf(c, u.family_id)).length) bad('이미 보호자와 연결돼 있어요. 연결을 끊은 뒤에 다시 시도해 주세요');
+  if (u.role === 'kid') {
+    if ((await parentsOf(c, u.family_id)).length) bad('이미 보호자와 연결돼 있어요. 연결을 끊은 뒤에 다시 시도해 주세요');
+  } else if ((await kidsOf(c, u.family_id)).some((k) => !k.is_bot)) bad('우리 가족에 아이가 있어서 다른 가족으로 옮길 수 없어요. 아이를 우리 가족으로 초대해 주세요');
 }
 // 아이디로 계정 찾기 (정확히 일치할 때만, 닉네임과 캐릭터만 보여줘요)
 async function familySearch(uid, qs) {
