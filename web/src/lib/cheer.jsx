@@ -15,12 +15,17 @@ const LEGACY = { p_cheer: 'fire', p_coinpig: 'wow', p_heart: 'proud', p_flower: 
 export const cardKey = (sticker) => { const s = String(sticker || ''); return s.startsWith('c:') ? s.slice(2) : LEGACY[s] || 'fire'; };
 export const cardOf = (sticker) => { const k = cardKey(sticker); return k === 'custom' ? CUSTOM : CARDS.find((c) => c.k === k) || CARDS[0]; };
 
+/* 글자 수에 따라 크기 조절: 짧으면 크게, 길면 작게 */
+const fit = (t, steps) => { const n = String(t || '').length; for (const [max, px] of steps) if (n <= max) return px; return steps[steps.length - 1][1]; };
+const FS_CUSTOM = [[12, 32], [24, 28], [40, 25], [60, 22], [80, 20], [100, 18]];
+const FS_MSG = [[12, 26], [24, 23], [40, 21], [60, 19], [100, 17]];
+
 /* 카드 앞면 (작은 크기는 mini) */
 export function CardCover({ c, from, mini, msg }) {
   if (c.k === 'custom') return (
     <div className={'chcv custom' + (mini ? ' mini' : '')}>
       <Img n="i_letter" className="cl" />
-      <div className="cm">{mini ? (msg || '직접\n쓰기') : (msg || '아이에게 하고 싶은 말을\n적어 보세요')}</div>
+      <div className="cm" style={mini ? undefined : { fontSize: fit(msg, FS_CUSTOM) }}>{mini ? (msg || '직접\n쓰기') : (msg || '아이에게 하고 싶은 말을\n적어 보세요')}</div>
       {!mini && from && <div className="cf">from. {from}</div>}
     </div>);
   return (
@@ -40,6 +45,6 @@ export function CheerCard({ sticker, from, msg }) {
   return (
     <div className="chcard">
       <CardCover c={c} from={from} />
-      <div className="chmsg">{msg || c.m}</div>
+      <div className="chmsg" style={{ fontSize: fit(msg || c.m, FS_MSG) }}>{msg || c.m}</div>
     </div>);
 }

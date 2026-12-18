@@ -57,7 +57,14 @@ function Wallet({ me, children, wref }) {
   const from = LAST_BAL ?? me.balance;
   useEffect(() => { if (LAST_BAL !== null && me.balance > LAST_BAL) { bump(wref?.current); const p = rel(wref?.current); sparks(p.x, p.y, 12, ['#FFF061', '#FFC21A']); } LAST_BAL = me.balance; }, [me.balance]);
   return (
-    <div className="wallet" ref={wref}><div className="lab">내 핀머니</div><div className="amt"><Count n={me.balance} from={from} /><small>원</small></div><Img n="o_coin" className="coin3d" /><div className="acts">{children}</div></div>
+    <div className="wallet pouch" ref={wref}>
+      <i className="stitch" /><i className="tw t1" /><i className="tw t2" /><i className="tw t3" />
+      <div className="pbag"><Img n="o_bag" className="bag" /><Img n="o_coin" className="pc c1" /><Img n="o_coin" className="pc c2" /><Img n="o_coin" className="pc c3" /></div>
+      <div className="lab"><span>{me.user?.nickname || '나'}</span>의 돈주머니</div>
+      <div className={cx('amt', me.balance >= 1e6 && 'long')}><Count n={me.balance} from={from} /><small>원</small></div>
+      <div className="hint">{me.balance > 0 ? '쓰기 전에 꼭 필요한지 생각해 봐요' : '용돈을 받으면 여기에 쏙 들어와요'}</div>
+      <div className="acts">{children}</div>
+    </div>
   );
 }
 function LvCard({ me }) {

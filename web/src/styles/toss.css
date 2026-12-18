@@ -692,11 +692,11 @@ img.wico{width:64px;height:64px;object-fit:contain;margin:0 auto 8px;display:blo
 .chcv.mini{padding:10px 10px 0;border-radius:16px}
 .chcv.mini .ct{font-size:13px;line-height:1.2}
 .chcv.mini .ci{width:46%;right:2%;bottom:-6%}
-.chmsg{padding:20px 22px 22px;font-size:17px;line-height:1.6;font-weight:700;color:#191F28;white-space:pre-wrap;word-break:keep-all}
+.chmsg{padding:20px 22px 22px;font-size:17px;line-height:1.5;letter-spacing:-.02em;transition:font-size .15s;font-weight:700;color:#191F28;white-space:pre-wrap;word-break:keep-all}
 /* 직접 쓰는 카드: 같은 배경 · 큰 글씨 */
 .chcv.custom{aspect-ratio:auto;min-height:220px;background:#FFF8EC;color:#191F28;padding:26px 24px 22px;display:flex;flex-direction:column;border:1px solid #F3E6CC}
 .chcv.custom .cl{width:34px;margin-bottom:12px}
-.chcv.custom .cm{flex:1;font-size:21px;font-weight:800;line-height:1.55;letter-spacing:-.02em;white-space:pre-wrap;word-break:keep-all}
+.chcv.custom .cm{flex:1;font-size:21px;font-weight:800;line-height:1.45;transition:font-size .15s;letter-spacing:-.02em;white-space:pre-wrap;word-break:keep-all}
 .chcv.custom .cf{margin:16px 0 0;text-align:right;font-size:14px;color:#8B6B3A;opacity:1}
 .chcv.custom.mini{min-height:0;aspect-ratio:4/3;padding:10px;border-radius:16px}
 .chcv.custom.mini .cl{width:22px;margin-bottom:4px}
@@ -721,3 +721,23 @@ img.wico{width:64px;height:64px;object-fit:contain;margin:0 auto 8px;display:blo
 .chsent{display:flex;gap:12px;align-items:center;margin-top:10px}
 .chsent .chcv{flex:0 0 76px}
 .chsent .tx{font-size:14px;line-height:1.5;color:#191F28}
+
+/* ── 메인 돈주머니 카드 ── */
+.wallet.pouch{background:radial-gradient(120% 90% at 100% 0%,#7FB8FF 0%,transparent 55%),linear-gradient(140deg,#348BFF 0%,#4D6BFF 55%,#7A5CFF 100%);padding:22px 20px 18px;isolation:isolate}
+.wallet.pouch:before{width:240px;height:240px;right:-80px;top:-110px;background:rgba(255,255,255,.14)}
+.wallet.pouch .stitch{position:absolute;inset:7px;border-radius:20px;border:2px dashed rgba(255,255,255,.32);pointer-events:none;z-index:0}
+.wallet.pouch .tw{position:absolute;width:6px;height:6px;border-radius:50%;background:#FFF6B0;box-shadow:0 0 10px 2px rgba(255,240,150,.8);z-index:0;animation:tw 2.6s ease-in-out infinite}
+.wallet.pouch .t1{right:150px;top:24px}.wallet.pouch .t2{right:26px;top:118px;animation-delay:.9s;width:4px;height:4px}.wallet.pouch .t3{right:118px;top:96px;animation-delay:1.7s;width:5px;height:5px}
+@keyframes tw{0%,100%{opacity:.2;transform:scale(.6)}50%{opacity:1;transform:scale(1.2)}}
+.wallet.pouch .pbag{position:absolute;right:12px;top:10px;width:108px;height:108px;z-index:1;pointer-events:none}
+.wallet.pouch .bag{position:absolute;inset:8px 6px 0 6px;width:auto;filter:drop-shadow(0 10px 14px rgba(20,30,120,.35));animation:bagbob 3.4s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes bagbob{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-5px)}}
+.wallet.pouch .pc{position:absolute;width:30px;filter:drop-shadow(0 4px 6px rgba(20,30,120,.3));animation:coinpop 2.8s ease-in-out infinite}
+.wallet.pouch .c1{left:-6px;top:14px}.wallet.pouch .c2{right:-2px;top:-2px;width:24px;animation-delay:.8s}.wallet.pouch .c3{left:4px;bottom:4px;width:22px;animation-delay:1.6s}
+@keyframes coinpop{0%,100%{transform:translateY(0) rotate(-10deg)}50%{transform:translateY(-8px) rotate(12deg)}}
+.wallet.pouch .lab{display:inline-flex;align-items:center;gap:2px;background:rgba(255,255,255,.2);border-radius:20px;padding:5px 12px;font-size:14px;font-weight:800;opacity:1;backdrop-filter:blur(4px)}
+.wallet.pouch .lab span{color:#FFF061}
+.wallet.pouch .amt{margin-top:10px;font-size:38px;text-shadow:0 3px 12px rgba(20,30,120,.25);padding-right:100px;white-space:nowrap}
+.wallet.pouch .amt.long{font-size:31px}
+.wallet.pouch .hint{position:relative;z-index:1;font-size:13px;font-weight:600;opacity:.88;margin-top:2px}
+.wallet.pouch .acts{margin-top:16px}
