@@ -4,6 +4,9 @@
   "installCommand": "npm install",
   "buildCommand": "npx vite build --config web/vite.config.js && cp -R assets web/dist/assets",
   "outputDirectory": "web/dist",
+  "regions": [
+    "sin1"
+  ],
   "functions": {
     "api/index.mjs": {
       "includeFiles": "핀구_*화면설계서.html",
