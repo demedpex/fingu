@@ -7,6 +7,7 @@ import { Img, Ico, TopBar, Hdr, Say, Empty, Chev, Count, Skel, Screen, Jar, Donu
 import { sparks, floatText, rel, center, coinFly, flyEmoji, bump, stickerBurst, hearts, peek } from '../lib/fx';
 import { MoreMenu, CYC } from './shared';
 import { GoalRow, Missions } from './kid';
+import { CARDS, CUSTOM, cardOf, CardCover, CheerCard } from '../lib/cheer';
 
 const RE_EMO = ['👍', '🤔', '❤️', '😮'];
 const RE_IMG = { '👍': 'i_like', '🤔': 'e_think', '❤️': 'r_heart', '😮': 'e_wow' };
@@ -125,32 +126,39 @@ function PMoa() {
     </Screen>
   );
 }
-const STICKERS = [['힘내!\n할 수 있어', 'p_cheer', '#FF7A5A'], ['벌써\n이만큼이나!', 'p_coinpig', '#348BFF'], ['멋지다\n우리 아이', 'p_heart', '#FFA6FF'], ['조금만\n더 힘내자', 'p_flower', '#52C17F'], ['최고야!\n엄지 척', 'p_thumb', '#BA67EC'], ['같이\n춤추자', 'p_dance', '#FFB020']];
+const CARD_OPTS = [...CARDS, CUSTOM];
 function PGoal({ p }) {
+  const me = useMe();
   const [g] = useData(async () => { const gs = await api('/goals'); const x = gs.find((y) => y.id === p.id); if (!x) throw new Error('모으기를 찾을 수 없어요'); return x; }, [p.id]);
   if (!g) return <Screen h={<Hdr t="모으기" />}><Skel /></Screen>;
   const pct = Math.min(100, (g.saved + g.help_amount) / g.target * 100);
   const cheer = () => sheet(({ close }) => {
     const [pick, setPick] = useState(0);
-    const [m, setM] = useState(STICKERS[0][0].replace('\n', ' '));
+    const [msgs, setMsgs] = useState({});
+    const c = CARD_OPTS[pick], m = msgs[c.k] ?? c.m;
     const sel = useRef();
+    const from = me?.user.call_name || me?.user.nickname || '보호자';
     const send = run(async () => {
-      await api(`/goals/${g.id}/cheer`, { sticker: STICKERS[pick][1], message: m });
+      if (!m.trim()) return toast('메시지를 써 주세요', 'e_think');
+      await api(`/goals/${g.id}/cheer`, { sticker: 'c:' + c.k, message: m.trim() });
       const pp = rel(sel.current); close();
       flyEmoji('i_letter', pp);
       sparks(pp.x, pp.y - 80, 14, ['#FFA6FF', '#BA67EC', '#FFF061']);
       hearts({ x: pp.x, y: pp.y - 120 }, 6);
       toast('응원 카드를 보냈어요!', 'o_mail'); setTimeout(() => refresh(), 600);
     });
-    return (<><div className="h3">응원 카드 고르기</div><div className="stkp mt12">{STICKERS.map(([t, im, c], i) => <button key={i} ref={i === pick ? sel : undefined} className={i === pick ? 'sel' : ''} style={{ background: c }} onClick={() => { setPick(i); setM(t.replace('\n', ' ')); haptic(6); }}>{t}<Img n={im} /></button>)}</div>
-      <div className="qbox mt12"><div className="q">메시지</div><textarea rows={2} maxLength={100} value={m} onChange={(e) => setM(e.target.value)} /></div><button className="btn mt16" onClick={send}>보내기</button></>);
+    return (<><div className="h3">응원 카드 고르기</div>
+      <div className="chpick">{CARD_OPTS.map((x, i) => <button key={x.k} className={i === pick ? 'sel' : ''} onClick={(e) => { setPick(i); haptic(6); e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }}><CardCover c={x} mini /></button>)}</div>
+      <div className="chprev" ref={sel}><CheerCard sticker={'c:' + c.k} from={from} msg={m} /></div>
+      <div className="chedit"><textarea rows={3} maxLength={100} value={m} placeholder={c.k === 'custom' ? '아이에게 하고 싶은 말을 써 주세요' : '메시지'} onChange={(e) => setMsgs({ ...msgs, [c.k]: e.target.value })} /><div className="cnt">{m.length}/100</div></div>
+      <button className="btn mt16" onClick={send}>보내기</button></>);
   });
   return (
     <Screen h={<Hdr t={g.name} />} foot={['active', 'requested', 'success'].includes(g.status) && <button className="btn shine" onClick={cheer}>응원 카드 보내기</button>}>
       <div className="pad stg"><div className="center mt20"><span className={'st ' + g.status}>{statusLabel[g.status]}</span> <span className="cap">{g.kid_name}</span></div><div className="mt32"><Jar pct={pct} /></div>
         <div className="center mt12"><b style={{ fontSize: 24 }}><Count n={g.saved + g.help_amount} /></b><span className="sub"> / {won(g.target)}원</span></div>
         <div className="card mt16"><div className="kv"><span>아이가 모은 돈</span><b>{won(g.saved)}원</b></div><div className="kv"><span>내 지원</span><b>{won(g.help_amount)}원</b></div><div className="kv"><span>기한</span><b>{md(g.end_date)}</b></div></div>
-        {(g.cheers || []).length > 0 && <><div className="h3 mt24">보낸 응원</div>{g.cheers.map((c, i) => <div key={i} className="react"><Img n={c.sticker} style={{ width: 36 }} /><div><b>{c.from}</b> {c.read && <span className="chip rd">읽음</span>}<div>{c.message}</div></div></div>)}</>}
+        {(g.cheers || []).length > 0 && <><div className="h3 mt24">보낸 응원</div>{g.cheers.map((c, i) => <div key={i} className="chsent"><CardCover c={cardOf(c.sticker)} mini msg={c.message} /><div className="tx"><b>{c.from}</b> {c.read ? <span className="chip rd">읽음</span> : <span className="chip">안 읽음</span>}<div>{c.message}</div></div></div>)}</>}
       </div>
     </Screen>
   );

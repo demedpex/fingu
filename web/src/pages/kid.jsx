@@ -7,6 +7,7 @@ import { Img, Hdr, TopBar, Say, Empty, Chev, Count, Skel, Screen, Bar, Grow, Jar
 import { confetti, sparks, floatText, rel, center, coinFly, stamp, flyImg, bump, shake, stickerBurst, hearts, achieve, peek, $ } from '../lib/fx';
 import { gotExp } from '../lib/game';
 import { MoreMenu, MOODS } from './shared';
+import { cardOf, CardCover, CheerCard } from '../lib/cheer';
 
 const MISSIONS_KID = [['buy', '핀구 마켓에서 물건 사보기', 'market'], ['quiz', '금융 퀴즈 1개 풀기', 'k_quiz'], ['goal', '모으기 목표 만들기', 'k_moa'], ['contract', '용돈 계약서 쓰기', 'contract'], ['stock', '핀구탐정 사건 해결하기', 'k_stock'], ['time', '시간 여행 해보기', null], ['diary', '소비일기 쓰기', 'diary']];
 export const QCOLORS = ['#348BFF', '#FF7A5A', '#BA67EC', '#52C17F', '#FFB020', '#F25555', '#2EB8B8', '#FF6FCF'];
@@ -367,7 +368,11 @@ function Goal({ p }) {
   });
   const abandon = run(async () => { if (!(await confirmBox('정말 그만둘까요?', '모은 돈은 지갑으로,\n지원금은 보호자에게 돌아가요', '그만두기', 'e_cry'))) return; await api(`/goals/${g.id}/abandon`, {}); toast('모은 돈을 돌려받았어요', 'o_piggy'); back(); });
   const buy = run(async () => { await api(`/goals/${g.id}/buy`, {}); await celebrate({ img: 'p_gift', badge: 'r_gift', kind: 'gift', title: '드디어 샀다!', sub: '꾹 참고 모은 돈이라\n더 값지지?' }); await refresh(); reflect(g.id); });
-  const cheer = (c, e) => { const on = !flip[c.id ?? c.message]; setFlip({ ...flip, [c.id ?? c.message]: on }); if (on) { const pp = rel(e.currentTarget); hearts(pp, 6); api(`/goals/${g.id}/cheers/read`, {}).catch(() => {}); } };
+  const cheer = (c, e) => {
+    const pp = rel(e.currentTarget); haptic(8);
+    if (!c.read) { setFlip({ ...flip, [c.id]: true }); hearts(pp, 6); api(`/goals/${g.id}/cheers/read`, {}).catch(() => {}); }
+    sheet(({ close }) => <><div className="chopen"><CheerCard sticker={c.sticker} from={c.from} msg={c.message} /></div><button className="btn mt16" onClick={() => close()}>고마워요!</button></>);
+  };
   const foot = {
     active: <div className="btns"><button className="btn gray" onClick={abandon}>그만두기</button><button className="btn shine" ref={depBtn} onClick={deposit}>돈 넣기</button></div>,
     success: <button className="btn shine green" onClick={buy}>모은 돈으로 사기</button>,
@@ -382,9 +387,8 @@ function Goal({ p }) {
         <div className="card mt16"><div className="kv"><span>내가 모은 돈</span><b>{won(g.saved)}원</b></div><div className="kv"><span>보호자 지원</span><b>{won(g.help_amount)}원</b></div>
           <div className="kv"><span>남은 금액</span><b className="blue">{won(Math.max(0, left))}원</b></div><div className="kv"><span>기간</span><b>{md(g.start_date)} ~ {md(g.end_date)}{g.status === 'active' ? ` (D-${Math.max(0, dday(g.end_date, me.family.gameDate))})` : ''}</b></div></div>
         {g.status === 'rejected' && <div className="mt12"><Say img="p_sad"><b>{g.reject_reason || ''}</b><br />{g.reject_message || ''}</Say></div>}
-        {cheers.length > 0 && <><div className="h3 mt24">응원 카드 {cheers.length}</div><div className="g2 mt12">{cheers.map((c, i) => { const k = c.id ?? c.message; const on = flip[k] ?? c.read; return (
-          <div key={i} className={cx('flip', on && 'on')} style={{ height: 170 }} onClick={(e) => cheer(c, e)}><div className="in">
-            <div className="fc stk" style={{ background: 'linear-gradient(135deg,#FFA6FF,#BA67EC)' }}><Img n="i_letter" className="ici" />{c.from}의{'\n'}응원 카드<Img n={c.sticker || 'p_cheer'} /></div><div className="fc bk2" style={{ fontSize: 13.5, padding: 14 }}>{c.message}</div></div></div>); })}</div></>}
+        {cheers.length > 0 && <><div className="h3 mt24">응원 카드 {cheers.length}</div><div className="chgrid mt12">{cheers.map((c) => { const isNew = !(flip[c.id] || c.read); return (
+          <button key={c.id} onClick={(e) => cheer(c, e)}><CardCover c={cardOf(c.sticker)} mini msg={c.message} />{isNew && <span className="new">NEW</span>}<span className="from">{c.from}의 응원</span></button>); })}</div></>}
       </div>
     </Screen>
   );
@@ -557,8 +561,8 @@ function Case({ p }) {
     f = <button className={cx('btn', all && 'shine')} disabled={!all} onClick={next}>{all ? '회사 조사하러 가기' : `단서 ${Object.keys(st.solved).length}/${c.clues.length}`}</button>;
   } else if (st.step === 2) {
     b = <div className="pad"><div className="sub">사건과 관련된 회사예요. 어느 회사를 조사할까?</div>
-      <div className="cpick mt12">{c.companies.map((x) => <button key={x.id} className={st.co === x.id ? 'sel' : ''} onClick={() => set({ co: x.id })}><Img n={x.image} />{x.name}<span className="cap">{won(x.price)}원</span></button>)}</div>
-      {co && <div className="ccard mt16" key={co.id} style={{ animation: 'pop .4s' }}><Img n={co.image} /><div className="h2">{co.name}</div><div className="def">{co.info.desc}</div>
+      <div className="chpick mt12">{c.companies.map((x) => <button key={x.id} className={st.co === x.id ? 'sel' : ''} onClick={() => set({ co: x.id })}><Img n={x.image} />{x.name}<span className="cap">{won(x.price)}원</span></button>)}</div>
+      {co && <div className="chcard mt16" key={co.id} style={{ animation: 'pop .4s' }}><Img n={co.image} /><div className="h2">{co.name}</div><div className="def">{co.info.desc}</div>
         <div className="cinfo mt16"><div><span>업종</span><b>{co.info.sector}</b></div><div><span>재무 건강</span><b>{co.info.fin}등급</b></div><div><span>성장성</span><b className={co.info.grow === '높음' ? 'hi' : ''}>{co.info.grow}</b></div></div>
         <PriceCmp avg={co.info.avg3m} now={co.price} /></div>}</div>;
     f = <button className="btn" disabled={!co} onClick={next}>이 회사로 추리하기</button>;

@@ -464,7 +464,7 @@ async function goalCheer(uid, b, id) {
     const me = await ctx(c, uid);
     const g = await lockGoal(c, me, id); if (g.kid_id === me.id) bad('내 모으기에는 응원을 보낼 수 없어요');
     const msg = str(b.message, 100); if (!msg) bad('응원 메시지를 써 주세요');
-    await c.query('INSERT INTO cheer_cards (goal_id, from_id, sticker, message, game_date) VALUES ($1,$2,$3,$4,$5)', [g.id, me.id, str(b.sticker, 40, 'p_cheer'), msg, me.game_date]);
+    await c.query('INSERT INTO cheer_cards (goal_id, from_id, sticker, message, game_date) VALUES ($1,$2,$3,$4,$5)', [g.id, me.id, (/^c:(fire|wow|proud|almost|best|party|custom)$/.test(b.sticker) ? b.sticker : 'c:fire'), msg, me.game_date]);
     await notify(c, g.kid_id, 'cheer', `${nm(me)}가 응원 카드를 보냈어요`, msg, 'moa', me.game_date);
     return { ok: true };
   });
