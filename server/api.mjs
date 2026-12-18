@@ -125,15 +125,27 @@ const TROPHY_EXP = [150, 100, 70];
 async function rankPt(c, u, kind) {
   if (u.role !== 'kid' || u.is_bot) return 0;
   const [pt, cap] = RANK_RULES[kind];
-  const used = (await q1(c, `SELECT COALESCE(sum(points), 0)::int n FROM rank_events WHERE user_id = $1 AND day = ${KST_DAY} AND kind = $2`, [u.id, kind])).n;
-  const add = Math.min(pt, cap - used);
-  if (add <= 0) return 0;
-  await c.query('INSERT INTO rank_events (user_id, kind, points) VALUES ($1,$2,$3)', [u.id, kind, add]);
-  return add;
+  // 같은 아이·활동의 동시 요청이 하루 최대를 넘지 않게 트랜잭션 잠금 (자동 커밋 연결이면 바로 풀려서 짧은 트랜잭션으로 감싸요)
+  const own = !c.__tx;
+  if (own) await c.query('BEGIN');
+  try {
+    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['rank:' + u.id + ':' + kind]);
+    const used = (await q1(c, `SELECT COALESCE(sum(points), 0)::int n FROM rank_events WHERE user_id = $1 AND day = ${KST_DAY} AND kind = $2`, [u.id, kind])).n;
+    const add = Math.min(pt, cap - used);
+    if (add > 0) await c.query('INSERT INTO rank_events (user_id, kind, points) VALUES ($1,$2,$3)', [u.id, kind, add]);
+    if (own) await c.query('COMMIT');
+    return Math.max(add, 0);
+  } catch (e) { if (own) await c.query('ROLLBACK'); throw e; }
 }
 // 지난주 순위 확정 (주가 바뀐 뒤 첫 랭킹 조회 때 한 번). 1~3등은 트로피 + 경험치
+// 한 주 내내 아무도 랭킹을 안 열었어도 빠짐없이 확정되게, 아직 확정 안 된 지난 주를 모두 처리해요
 async function settleRank(c) {
+  const weeks = await qa(c, `SELECT DISTINCT week::text w FROM rank_events e WHERE week < ${KST_WEEK} AND NOT EXISTS (SELECT 1 FROM rank_settled s WHERE s.week = e.week) ORDER BY 1`);
   const last = (await q1(c, `SELECT (${KST_WEEK} - 7)::text w`)).w;
+  for (const { w } of weeks) await settleWeek(c, w, w === last);
+}
+const md = (d) => `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일`;
+async function settleWeek(c, last, isLast) {
   if (!(await c.query('INSERT INTO rank_settled (week) VALUES ($1) ON CONFLICT DO NOTHING', [last])).rowCount) return;
   const rows = await qa(c, `WITH p AS (SELECT user_id, sum(points)::int pts FROM rank_events WHERE week = $1 GROUP BY 1)
     INSERT INTO rank_weeks (week, user_id, rank, points)
@@ -144,15 +156,16 @@ async function settleRank(c) {
     if (!kid) continue;
     const bonus = TROPHY_EXP[w.rank - 1];
     await addExp(c, kid, bonus, 'rank', kid.game_date);
-    await notify(c, kid.id, 'rank', `지난주 랭킹 ${w.rank}등! 트로피를 받았어요`, `${w.points}점을 모았어요 · 경험치 ${bonus} 선물`, 'rank', kid.game_date);
-    if (kid.family_id) await notifyParents(c, kid.family_id, 'rank', `${ga(kid.nickname)} 지난주 랭킹 ${w.rank}등을 했어요`, `${w.points}점을 모았어요`, 'kid', kid.game_date);
+    await notify(c, kid.id, 'rank', `${isLast ? '지난주' : md(last) + ' 주'} 랭킹 ${w.rank}등! 트로피를 받았어요`, `${w.points}점을 모았어요 · 경험치 ${bonus} 선물`, 'rank', kid.game_date);
+    if (kid.family_id) await notifyParents(c, kid.family_id, 'rank', `${ga(kid.nickname)} ${isLast ? '지난주' : md(last) + ' 주'} 랭킹 ${w.rank}등을 했어요`, `${w.points}점을 모았어요`, 'kid', kid.game_date);
   }
 }
 async function rankBoard(uid, qs) {
   return tx(async (c) => {
     const me = await ctx(c, uid); needRole(me, 'kid');
     await settleRank(c);
-    const scope = ['age', 'family'].includes(qs.scope) ? qs.scope : 'all';
+    const sq = qs?.get ? qs.get('scope') : qs?.scope;
+    const scope = ['age', 'family'].includes(sq) ? sq : 'all';
     const t = await q1(c, `SELECT ${KST_WEEK}::text w, ${KST_DAY}::text d`);
     const mine = await qa(c, `SELECT kind, sum(points)::int pts, COALESCE(sum(points) FILTER (WHERE day = ${KST_DAY}), 0)::int today
       FROM rank_events WHERE user_id = $1 AND week = ${KST_WEEK} GROUP BY 1`, [me.id]);

@@ -60,6 +60,26 @@ function Podium({ top }) {
   );
 }
 
+function RankRules({ rules }) {
+  const [open, setOpen] = useState(false);
+  const today = rules.reduce((t, x) => t + x.today, 0), max = rules.reduce((t, x) => t + x.cap, 0);
+  // 접었을 때: 오늘 아직 점수가 남은 활동 중 점수가 큰 3개만 추천
+  const left = rules.filter((x) => x.today < x.cap).sort((a, b) => b.pt - a.pt);
+  const list = open ? rules : left.slice(0, 3);
+  const toggle = () => { haptic(6); setOpen(!open); };
+  return (
+    <div className="card mt16 rkrules">
+      <button className="rkrh" onClick={toggle}><div className="grow"><b className="h3">점수 모으는 법</b><div className="cap mt4">오늘 <b className="sky">{today}점</b> 모았어요 · 하루 최대 {max}점</div></div><span className={cx('rkcv', open && 'up')}><Chev /></span></button>
+      {!open && <div className="cap mt12">{left.length ? '지금 하면 좋은 활동' : '오늘 점수를 다 모았어요! 내일 또 만나요'}</div>}
+      {list.map((x) => (
+        <div key={x.k} className={cx('rr', x.today >= x.cap && 'full')}><Img n={x.img} /><div className="grow"><div className="between"><b>{x.name}</b><span className="pp">+{x.pt}점</span></div>
+          <Bar pct={(x.today / x.cap) * 100} color={x.today >= x.cap ? 'var(--green)' : 'var(--sky)'} className="mt4" /><div className="cap">{x.today >= x.cap ? '오늘 최대 점수를 다 모았어요' : `오늘 ${x.today} / ${x.cap}점`}</div></div></div>))}
+      {open && <div className="cap mt12">활동마다 하루 최대 점수가 있어요. 모은 돈이나 쓴 돈은 점수에 들어가지 않아요.</div>}
+      <button className="rkmore mt12" onClick={toggle}>{open ? '접기' : `활동 ${rules.length}개 모두 보기`}<span className={cx('rkcv', open && 'up')}><Chev /></span></button>
+    </div>
+  );
+}
+
 function Rank() {
   const me = useMe();
   const [scope, setScope] = useState(RK.scope);
@@ -70,15 +90,7 @@ function Rank() {
   const dl = scope === 'all' ? rankDelta(r) : null;
   const inTop = r.top?.some((x) => x.me);
   const cheer = (e) => { stickerBurst(rel(e.currentTarget), ['r_trophy', 'r_sparkle', 'r_crown'], 7); };
-  const Rules = (
-    <div className="card mt16 rkrules"><b className="h3">점수 모으는 법</b>
-      <div className="cap mt4">활동마다 하루 최대 점수가 있어요. 매일 조금씩 하면 더 많이 모여요</div>
-      {r.rules.map((x) => (
-        <div key={x.k} className={cx('rr', x.today >= x.cap && 'full')}><Img n={x.img} /><div className="grow"><div className="between"><b>{x.name}</b><span className="pp">+{x.pt}점</span></div>
-          <Bar pct={(x.today / x.cap) * 100} color={x.today >= x.cap ? 'var(--green)' : 'var(--sky)'} className="mt4" /><div className="cap">{x.today >= x.cap ? '오늘 최대 점수를 다 모았어요' : `오늘 ${x.today} / ${x.cap}점`}</div></div></div>))}
-      <div className="cap mt12">모은 돈이나 쓴 돈은 점수에 들어가지 않아요.</div>
-    </div>
-  );
+  const Rules = <RankRules rules={r.rules} />;
   if (r.off) return (
     <Screen h={H}><div className="pad">{r.offBy === 'admin' ? <><Empty img="p_think">지금은 랭킹에 참여할 수 없어요</Empty><div className="cap center">운영 정책에 따라 랭킹에서 잠시 빠졌어요. 궁금하면 보호자와 함께 문의해 주세요.</div></>
         : <><Empty img="p_family">보호자가 랭킹을 꺼 두었어요</Empty><div className="cap center">켜지면 이번 주 랭킹에 참여할 수 있어요. 다른 친구들에게 내 순위는 보이지 않아요.</div></>}{Rules}</div></Screen>

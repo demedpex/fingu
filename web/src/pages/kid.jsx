@@ -459,12 +459,8 @@ function MockAct({ s }) {
   if (s.balance < s.refillUnder) return <><div className="mockn mt12">모의투자금이 거의 없어요. 투자 일기를 쓰면 보호자에게 다시 채워달라고 할 수 있어요.</div><button className="btn sm org mt12" style={{ width: '100%' }} onClick={askRefill}>투자 일기 쓰고 채워달라고 하기</button></>;
   return (
     <div className="mocksep mt12">
-      <div className="ms-row">
-        <div className="ms-box play"><Img n="o_chart" /><b>모의투자금</b><span>주식 연습용</span></div>
-        <div className="ms-wall"><i /><em>따로따로</em><i /></div>
-        <div className="ms-box real"><Img n="o_bag" /><b>내 용돈</b><span>진짜 돈</span></div>
-      </div>
-      <div className="ms-say"><Img n="i_check" /><span>사고팔아도 <b>진짜 용돈은 그대로</b>예요</span></div>
+      <span className="ms-ic"><Img n="o_chart" /><i>≠</i><Img n="o_bag" /></span>
+      <span className="ms-t">연습용 돈이라 사고팔아도 <b>내 용돈은 그대로</b>예요</span>
     </div>
   );
 }

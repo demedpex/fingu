@@ -16,6 +16,7 @@ export async function tx(fn) {
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
+    c.__tx = true; // 트랜잭션 안인지 표시 (rankPt 잠금용)
     const r = await fn(c);
     await c.query('COMMIT');
     return r;
@@ -23,6 +24,7 @@ export async function tx(fn) {
     await c.query('ROLLBACK');
     throw e;
   } finally {
+    c.__tx = false;
     c.release();
   }
 }
