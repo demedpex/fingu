@@ -497,6 +497,7 @@ export function MoreMenu() {
       <div className="card mt12" style={{ padding: '4px 16px' }}>
         {me.members.some((m) => m.is_bot) && <Row img="p_hug" t="다른 가족 입장으로 보기" onClick={switchRole} />}
         <Row img="o_calendar" t="시간 여행" onClick={() => actions.timeSheet()} />
+        <Row img="p_book" t="핀구 소개 · 사용 가이드" onClick={() => window.open('/guide', '_blank')} />
         <Row img="o_report" t="화면설계서 보기" onClick={() => window.open('/spec', '_blank')} />
         <Row img="p_wave" t="로그아웃" onClick={resetDemo} />
       </div>

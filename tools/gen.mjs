@@ -81,6 +81,9 @@ const JOBS = {
   c_sofa: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute cozy small orange sofa with a cushion. ${ICON}`, ar: "1:1", cut: true },
   c_fund: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute wicker basket holding several small items: a coin, a tiny house, a tiny factory, a leaf (diversified basket). ${ICON}`, ar: "1:1", cut: true },
   c_skate: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute pair of white ice skates with sky-blue laces on a small ice patch. ${ICON}`, ar: "1:1", cut: true },
+  // ── 소개 가이드 페이지 ──
+  g_hero: { refs: ["p_family.webp", "p_main.webp", "o_coin.webp"], prompt: `Wide promotional key visual: the same penguin parent and small child penguin (exactly like the references) standing together happily, the child holding a glowing smartphone, gold coins, a pink piggy bank, a small stock chart card and a quiz card floating around them like playful icons. Clean vivid sky-blue (#348BFF) background with soft white arch shapes, a few sparkles. Characters center-right, empty space on the left. ${STYLE}`, ar: "16:9" },
+  g_start: { refs: ["p_wave.webp", "o_coin.webp"], prompt: `The same penguin character (exactly like the reference) cheerfully waving and pointing forward, holding a smartphone in the other flipper. ${ICON}`, ar: "1:1", cut: true },
 };
 
 async function gen(name, j) {

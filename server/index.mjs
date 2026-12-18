@@ -86,6 +86,7 @@ export async function handler(req, res) {
     }
     if (req.method !== 'GET') return json(res, 405, { error: 'method' });
     if (path.startsWith('/assets/') && await serveFile(res, join(ROOT, 'assets'), path.slice(8), 'public, max-age=86400', req)) return;
+    if ((path === '/guide' || path === '/guide/') && await serveFile(res, join(ROOT, 'web', 'dist'), 'guide.html', 'no-cache')) return;
     if ((path === '/spec' || path === '/spec/') && !specOk(req)) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(SPEC_GATE); }
     if (path === '/spec' && await serveFile(res, ROOT, '핀구_화면설계서.html', 'no-cache')) return;
     if (path === '/admin-spec') { // 관리자 화면설계서 — 관리자 로그인한 사람만
