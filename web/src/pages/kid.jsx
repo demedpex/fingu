@@ -57,14 +57,14 @@ function Wallet({ me, children, wref }) {
   const from = LAST_BAL ?? me.balance;
   useEffect(() => { if (LAST_BAL !== null && me.balance > LAST_BAL) { bump(wref?.current); const p = rel(wref?.current); sparks(p.x, p.y, 12, ['#FFF061', '#FFC21A']); } LAST_BAL = me.balance; }, [me.balance]);
   return (
-    <div className="wallet pouch" ref={wref}>
+    <><div className="wallet pouch" ref={wref}>
       <i className="stitch" /><i className="tw t1" /><i className="tw t2" /><i className="tw t3" />
       <div className="pbag"><Img n="o_bag" className="bag" /><Img n="o_coin" className="pc c1" /><Img n="o_coin" className="pc c2" /><Img n="o_coin" className="pc c3" /></div>
       <div className="lab"><span>{me.user?.nickname || '나'}</span>의 돈주머니</div>
       <div className={cx('amt', me.balance >= 1e6 && 'long')}><Count n={me.balance} from={from} /><small>원</small></div>
       <div className="hint">{me.balance > 0 ? '쓰기 전에 꼭 필요한지 생각해 봐요' : '용돈을 받으면 여기에 쏙 들어와요'}</div>
-      <div className="acts">{children}</div>
     </div>
+    <div className="wacts">{children}</div></>
   );
 }
 /* 홈 인사: 핀구가 손 흔들며 말 걸기 */
@@ -124,7 +124,7 @@ function KHome() {
     <Screen h={<TopBar />}>
       <div className="pad stg home">
         <Hello me={me} quizLeft={todo.length} goal={act[0]} />
-        <Wallet me={me} wref={wal}><button onClick={() => go('market')}><Img n="o_basket" />마켓</button><button onClick={allowReq}><Img n="o_mail" />용돈 요청</button><button onClick={() => go('k_wallet')}><Img n="o_notes" />내역</button></Wallet>
+        <Wallet me={me} wref={wal}><button className="m" onClick={() => go('market')}><span><Img n="o_basket" /></span>마켓에서 사기</button><button className="r" onClick={allowReq}><span><Img n="o_mail" /></span>용돈 요청</button><button className="h" onClick={() => go('k_wallet')}><span><Img n="o_notes" /></span>쓴 내역</button></Wallet>
         <div className="mt12"><LvCard me={me} /></div>
         {ct?.status === 'sent' && <div className="noti mt12 tap" onClick={() => go('contract')}><span className="nn"><Img n="o_notes" /></span><div className="grow"><b>보호자가 용돈 계약서를 보냈어요</b><div className="cap">확인하고 서명해 주세요</div></div><Chev /></div>}
         <div className="between mt24 sech"><b className="h3"><Img n="o_q" className="shi" />오늘의 퀴즈</b><button className="more" onClick={() => go('k_quiz', {}, 'tab')}>전체 보기<Chev /></button></div>
