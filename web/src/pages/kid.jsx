@@ -455,7 +455,16 @@ function MockAct({ s }) {
   if (!s.allowed) return null;
   if (s.pending) return <div className="mockn wait mt12"><Img n="i_wait" className="ici" />{s.pending.kind === 'start' ? '보호자의 허락을 기다리고 있어요' : '보호자가 투자 일기를 읽고 있어요'}</div>;
   if (s.balance < s.refillUnder) return <><div className="mockn mt12">모의투자금이 거의 없어요. 투자 일기를 쓰면 보호자에게 다시 채워달라고 할 수 있어요.</div><button className="btn sm org mt12" style={{ width: '100%' }} onClick={askRefill}>투자 일기 쓰고 채워달라고 하기</button></>;
-  return <div className="mockn mt12">주식 연습에만 쓰는 가짜 돈이에요. 핀머니 지갑과 따로 관리돼서 사고팔아도 진짜 용돈은 그대로예요.</div>;
+  return (
+    <div className="mocksep mt12">
+      <div className="ms-row">
+        <div className="ms-box play"><Img n="o_chart" /><b>모의투자금</b><span>주식 연습용</span></div>
+        <div className="ms-wall"><i /><em>따로따로</em><i /></div>
+        <div className="ms-box real"><Img n="o_bag" /><b>내 용돈</b><span>진짜 돈</span></div>
+      </div>
+      <div className="ms-say"><Img n="i_check" /><span>사고팔아도 <b>진짜 용돈은 그대로</b>예요</span></div>
+    </div>
+  );
 }
 function LockBanner({ s }) {
   if (s.allowed) return null;
