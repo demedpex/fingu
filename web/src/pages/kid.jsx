@@ -508,22 +508,23 @@ function KStock() {
       <div className="pad stg"><div className="dkcard mockh"><div className="row"><Img n="p_det" className="bob" style={{ width: 76 }} /><div className="grow"><span className="mockb">모의투자금</span><div className="h2 mt4"><Count n={s.balance} id="mockbal" />원</div><div className="cap mt4">보유 주식 가치 {won(val)}원</div></div></div>
           <MockAct s={s} /></div>
         <LockBanner s={s} />
+        <div className="between mt24 skh"><b className="h3"><Img n="o_chart" className="shi" />내 주식</b>{s.holdings.length > 0 && <span className="cap">{s.holdings.length}종목 · {won(val)}원</span>}</div>
+        {s.holdings.length ? s.holdings.map((h) => {
+          const pf = (h.price - h.avgPrice) * h.qty, pct = (h.price / h.avgPrice - 1) * 100, col = pf > 0 ? '#FF5A5A' : pf < 0 ? '#4D8DFF' : '#fff';
+          return (
+            <div key={h.companyId} className="dkcard hold mt12"><Img n={h.image} className="hi" /><div className="grow"><b>{h.name}</b><div className="cap">{h.qty}주 · 평균 {won(h.avgPrice)}원에 샀어요</div>
+              <div className="hv"><span>{won(h.price * h.qty)}원</span><b style={{ color: col }}>{pf !== 0 && <Ico n={pf > 0 ? 'up' : 'down'} size={11} />}{pf > 0 ? '+' : ''}{won(pf)}원 ({pct.toFixed(1)}%)</b></div></div>
+              <button className="btn xs sellb" onClick={(e) => sell(h, e)}>팔기</button></div>);
+        }) : <div className="dkcard hold empty mt12"><Img n="p_det_mag" className="hi" /><div className="grow"><b>아직 가진 주식이 없어요</b><div className="cap">아래 사건을 해결하면 주식을 살 수 있어요</div></div></div>}
+        <div className="between mt24 skh"><b className="h3"><Img n="p_det_mag" className="shi" />사건 수첩</b></div>
         {s.cases.map((c, i) => {
           const n = c.note, lock = !n && (!s.allowed || (i > 0 && !s.cases[i - 1].note));
           const st = !n ? (!s.allowed ? '보호자가 허락하면 열려요' : lock ? '앞 사건을 풀면 열려요' : '아직 수사 전이에요') : n.success === null ? `${md(n.result_on)}에 결과가 나와요` : n.success ? '추리에 성공했어요' : '추리가 빗나갔어요';
           return (
-            <div key={c.id} className={cx('case tap mt16', lock && 'lockd')} style={{ backgroundImage: `url(/assets/${i % 2 ? 'bg_case' : 'bg_det_room'}.jpg)` }} onClick={() => (!lock ? go('case', { id: c.id }) : !s.allowed && !s.pending ? lockPop(s) : !s.allowed ? confirmBox('허락을 기다리고 있어요', '보호자가 허락하고 투자금을 주면\n사건이 열려요', '다시 알리기', 'i_wait').then((ok) => ok && run(async () => { await api('/stock/nudge', {}); toast('보호자에게 다시 알렸어요', 'i_letter'); })()) : toast('앞 사건을 풀면 열려요', 'i_lock'))}>
+            <div key={c.id} className={cx('case sm tap mt12', lock && 'lockd')} style={{ backgroundImage: `url(/assets/${i % 2 ? 'bg_case' : 'bg_det_room'}.jpg)` }} onClick={() => (!lock ? go('case', { id: c.id }) : !s.allowed && !s.pending ? lockPop(s) : !s.allowed ? confirmBox('허락을 기다리고 있어요', '보호자가 허락하고 투자금을 주면\n사건이 열려요', '다시 알리기', 'i_wait').then((ok) => ok && run(async () => { await api('/stock/nudge', {}); toast('보호자에게 다시 알렸어요', 'i_letter'); })()) : toast('앞 사건을 풀면 열려요', 'i_lock'))}>
               {n && <span className={cx('seal', n.success && 'win')}>{n.success === null ? '결과 대기' : n.success ? '해결' : '실패'}</span>}
               <div className="ct"><span className="chip wh">사건 {c.seq}</span><b>{c.title}</b><div className="cap" style={{ color: '#D8DEF5' }}>{st}</div></div></div>);
         })}
-        <div className="h3 mt24">내 주식</div>
-        {s.holdings.length ? s.holdings.map((h) => {
-          const pf = (h.price - h.avgPrice) * h.qty, pct = (h.price / h.avgPrice - 1) * 100;
-          return (
-            <div key={h.companyId} className="dkcard row mt12"><Img n={h.image} style={{ width: 50 }} /><div className="grow"><b>{h.name}</b><div className="cap">{h.qty}주 보유</div><div className="cap">산 가격 평균 {won(h.avgPrice)}원</div></div>
-              <div style={{ textAlign: 'right' }}><b className="pctb" style={{ color: pf > 0 ? '#FF5A5A' : pf < 0 ? '#4D8DFF' : '#fff' }}>{pf !== 0 && <Ico n={pf > 0 ? 'up' : 'down'} size={12} />}{pct.toFixed(1)}%</b><div className="cap">{won(h.price * h.qty)}원</div>
-                <button className="btn xs mt4" onClick={(e) => sell(h, e)}>팔기</button></div></div>);
-        }) : <div className="cap mt8">사건을 해결하면 주식을 살 수 있어요</div>}
         {diaries.length > 0 && <><div className="h3 mt24">내 투자 일기</div>{diaries.map((r) => (
           <div key={r.id} className="dkcard idiary mt12"><div className="row"><span className="cap">{md(r.game_date)}</span><span className={cx('chip', r.status === 'approved' ? 'okchip' : 'wh')}>{r.status === 'approved' ? `${won(r.charged)}원 받음` : '읽는 중'}</span></div>
             <p className="mt8">{r.feeling}</p><div className="nx mt8"><b>다음엔</b>{r.plan}</div></div>))}</>}

@@ -856,3 +856,28 @@ img.wico{width:64px;height:64px;object-fit:contain;margin:0 auto 8px;display:blo
 .ms-say{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;font-size:13.5px;font-weight:700;color:#C9D2EE}
 .ms-say img{width:18px;height:18px}
 .ms-say b{color:#8FF0B4}
+
+/* 주식 탭: 내 주식 위로, 사건 카드 컴팩트 */
+.skh .h3{display:flex;align-items:center;gap:6px;color:#fff}
+.skh .shi{width:28px;height:28px;object-fit:contain;animation:shwig 3.4s ease-in-out infinite}
+.skh .cap{color:#C9D2EE;font-weight:700}
+.dkcard.hold{display:flex;align-items:center;gap:12px;padding:14px}
+.hold .hi{width:52px;height:52px;object-fit:contain;flex:none;background:rgba(255,255,255,.08);border-radius:14px;padding:4px}
+.hold .grow{min-width:0}
+.hold .grow>b{font-size:16px}
+.hold .hv{display:flex;align-items:baseline;gap:8px;margin-top:4px;flex-wrap:wrap}
+.hold .hv span{font-size:15px;font-weight:900;color:#fff}
+.hold .hv b{font-size:12.5px;font-weight:800;display:inline-flex;align-items:center;gap:2px}
+.hold .sellb{flex:none;margin:0}
+.hold.empty .hi{animation:bob 3s ease-in-out infinite}
+.case.sm{height:118px;border-radius:20px}
+.case.sm:after{background:linear-gradient(90deg,rgba(6,10,30,.88) 35%,rgba(6,10,30,.2))}
+.case.sm .ct{bottom:auto;top:50%;transform:translateY(-50%);right:90px}
+.case.sm .ct b{font-size:17px;margin-top:4px}
+/* 홈 퀴즈 카드 컴팩트 */
+.home .hq{flex:0 0 156px;height:184px;border-radius:20px;padding:14px 12px}
+.home .hq img{width:62px;height:62px;margin:22px auto 4px}
+.home .hq .tt{font-size:16px}
+.home .hq .dd{font-size:12px;line-height:1.4;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.home .hq .ch{font-size:11px;top:10px;left:10px}
+.home .hq.done:after{font-size:11px;top:8px;right:8px}
