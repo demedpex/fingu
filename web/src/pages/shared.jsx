@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, setUid, loadMe, useMe, ME, isKid, curKid, useCurKid, won, md, dw, DOW, sleep, haptic, cx, refresh, useData, run } from '../lib/core';
 import { go, back } from '../lib/nav';
 import { sheet, closeSheet, toast, celebrate, busyCele, confirmBox, numpadSheet, flipDate, setWarp, uiStore } from '../lib/ui';
-import { Img, Ico, Vid, Hdr, TopBar, Say, Empty, Chev, Count, Skel, Screen, Bar, actions } from '../lib/kit';
+import { Img, Ico, Vid, Hdr, TopBar, Say, Empty, Chev, Count, Skel, Screen, Bar, LvProgress, actions } from '../lib/kit';
 import { confetti, sparks, floatText, rel, shake, bump, stickerBurst, hearts, achieve, starRain } from '../lib/fx';
 import { gotExp } from '../lib/game';
 
@@ -435,7 +435,7 @@ function Items() {
   if (!items || !me) return <Screen h={<Hdr t="캐릭터 꾸미기" />}><Skel /></Screen>;
   const av = items.filter((i) => i.kind !== 'title'), ti = items.filter((i) => i.kind === 'title');
   const equip = (i, e) => run(async () => {
-    if (!i.unlocked) { shake(e.currentTarget); return toast(`Lv.${i.unlock_level}이 되면 열려요!`, 'r_lvup'); }
+    if (!i.unlocked) { shake(e.currentTarget); return toast(`Lv.${i.unlock_level}이 되면 받을 수 있어요! 경험치를 더 모아 봐요`, 'r_lvup'); }
     const p = rel(e.currentTarget);
     await api('/items/equip', { itemId: i.id });
     stickerBurst(p, ['r_sparkle', 'r_crown', 'e_cool'], 7); setPv((x) => x + 1);
@@ -444,7 +444,7 @@ function Items() {
   return (
     <Screen h={<Hdr t="캐릭터 꾸미기" />}>
       <div className="pad"><div className="center"><div className="avstage"><div className="spot" /><Img key={me.user.avatar + pv} n={me.user.avatar} className="bob pop avimg" /></div>
-        <div className="chip ye mt12">{me.user.title}</div><div className="cap mt8">지금 Lv.{me.level.level}이에요. 레벨이 오르면 새 아이템이 열려요</div></div>
+        <div className="chip ye mt12">Lv.{me.level.level} · {me.user.title}</div></div><div className="card mt16"><LvProgress L={me.level} /></div>
         <div className="seg mt24">{['캐릭터', '칭호'].map((t, i) => <button key={t} className={it === i ? 'on' : ''} onClick={() => { haptic(6); setIt(i); }}>{t} {i ? ti.length : av.length}</button>)}</div>
         {it === 0 ? <div className="g3 mt16 stg" key="a">{av.map((i) => (
           <button key={i.id} className={cx('card tap center itm', i.equipped && 'eq', !i.unlocked && 'lk')} onClick={(e) => equip(i, e)}>
@@ -463,11 +463,11 @@ export function MoreMenu() {
   const kid = isKid(me);
   const Row = ({ img, t, onClick, extra }) => <button className="mrow tap" style={{ width: '100%' }} onClick={onClick}><Img n={img} /><span>{t}</span>{extra}<span className="chev"><Chev /></span></button>;
   const badge = (n) => n ? <span className="chip" style={{ background: 'var(--orange)', color: '#fff', marginLeft: 6 }}>{n}</span> : null;
-  const L = me.level, pct = L.next > L.cur ? (L.exp - L.cur) / (L.next - L.cur) * 100 : 100;
+  const L = me.level;
   return (
     <div className="pad stg">
-      <div className="card"><div className="lvc"><div className="ava"><span className="clip"><Img n={me.user.avatar} /></span><span className="lv">Lv.{L.level}</span></div><div className="grow"><div className="cap">{kid ? '아이' : '보호자'}<i className="sep" />{me.user.title}</div><div className="h2">{me.user.nickname}</div>{me.user.loginId && <div className="cap mt4">아이디 {me.user.loginId}</div>}{kid && <div className="cap mt4">친구 코드 {me.user.friendCode}</div>}</div><button className="btn xs gray" onClick={editNick}>수정</button></div>
-        <div className="expbar mt12"><i style={{ width: pct + '%' }} /></div></div>
+      <div className="card"><div className="lvc"><div className="ava"><span className="clip"><Img n={me.user.avatar} /></span>{kid && <span className="lv">Lv.{L.level}</span>}</div><div className="grow"><div className="cap">{kid ? <>아이<i className="sep" />{me.user.title}</> : '보호자'}</div><div className="h2">{me.user.nickname}</div>{me.user.loginId && <div className="cap mt4">아이디 {me.user.loginId}</div>}{kid && <div className="cap mt4">친구 코드 {me.user.friendCode}</div>}</div><button className="btn xs gray" onClick={editNick}>수정</button></div>
+        {kid && <div className="mt12"><LvProgress L={L} reward={false} /></div>}</div>
       <div className="card mt12" style={{ padding: '4px 16px' }}>
         <Row img="o_diary" t={kid ? '소비일기' : '아이 소비일기'} onClick={() => go('diary')} />
         <Row img="o_notes" t="용돈 계약서" onClick={() => go('contract')} />
@@ -481,7 +481,7 @@ export function MoreMenu() {
         {me.members.some((m) => m.is_bot) && <Row img="p_hug" t="다른 가족 입장으로 보기" onClick={switchRole} />}
         <Row img="o_calendar" t="시간 여행" onClick={() => actions.timeSheet()} />
         <Row img="o_report" t="화면설계서 보기" onClick={() => window.open('/spec', '_blank')} />
-        <Row img="o_siren" t="로그아웃" onClick={resetDemo} />
+        <Row img="p_wave" t="로그아웃" onClick={resetDemo} />
       </div>
       <div className="cap center mt24">핀구 체험판의 돈은 모두 가상 핀머니예요</div>
     </div>
@@ -564,7 +564,7 @@ function DiaryBody() {
       </div>)) : <Empty img="p_book">아직 쓴 일기가 없어요</Empty>,
   }[key];
   return (
-    <Screen h={<Hdr t={kidMe ? '소비일기' : `${kid.nickname}의 소비일기`} />} foot={key === 'write' && write ? <button ref={saveBtn} className="btn big shine" onClick={save}>일기 저장하고 +40 EXP</button> : null}>
+    <Screen h={<Hdr t={kidMe ? '소비일기' : `${kid.nickname}의 소비일기`} />} foot={key === 'write' && write ? <button ref={saveBtn} className="btn big shine" onClick={save}>일기 저장하고 경험치 +40</button> : null}>
       <div className="tabs2 dw-tabs">{tabs.map((t, i) => <button key={t} className={T === i ? 'on' : ''} onClick={() => setT(i)}>{t}{i === 1 && kidMe && write && <i className="dot" />}</button>)}</div>
       <div className="pad stg mt16" key={key}>{pane}</div>
     </Screen>

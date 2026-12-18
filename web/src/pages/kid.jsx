@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, useMe, ME, isKid, won, md, dw, dday, sleep, haptic, cx, refresh, useData, run, statusLabel } from '../lib/core';
 import { go, back } from '../lib/nav';
 import { sheet, closeSheet, toast, celebrate, confirmBox, numpadSheet, pickSheet, hintBox } from '../lib/ui';
-import { Img, Hdr, TopBar, Say, Empty, Chev, Count, Skel, Screen, Bar, Grow, Jar, TypeWriter, Ico, actions } from '../lib/kit';
+import { Img, Hdr, TopBar, Say, Empty, Chev, Count, Skel, Screen, Bar, Grow, Jar, TypeWriter, Ico, LvProgress, actions } from '../lib/kit';
 import { confetti, sparks, floatText, rel, center, coinFly, stamp, flyImg, bump, shake, stickerBurst, hearts, achieve, peek, $ } from '../lib/fx';
 import { gotExp } from '../lib/game';
 import { MoreMenu, MOODS } from './shared';
@@ -67,12 +67,25 @@ function Wallet({ me, children, wref }) {
     </div>
   );
 }
+/* 홈 인사: 핀구가 손 흔들며 말 걸기 */
+function Hello({ me, quizLeft, goal }) {
+  const h = new Date().getHours(), nm = me.user.nickname;
+  const hi = h < 11 ? '좋은 아침이야' : h < 17 ? '반가워' : h < 21 ? '오늘 하루 어땠어?' : '잘 자기 전에 잠깐!';
+  const tips = [quizLeft ? `오늘 퀴즈 ${quizLeft}개가 기다리고 있어!` : '오늘 퀴즈를 다 풀었네! 대단해', goal ? `'${goal.name}'까지 조금씩 모아 보자` : '갖고 싶은 게 생기면 모으기를 시작해 봐', '돈을 쓰기 전에 꼭 필요한지 생각해 봐요', '소비일기를 쓰면 경험치를 받아요'];
+  const [i, setI] = useState(0), ref = useRef();
+  useEffect(() => { const t = setInterval(() => setI((x) => (x + 1) % tips.length), 5000); return () => clearInterval(t); }, [tips.length]);
+  const poke = () => { haptic(8); const el = ref.current; el.classList.remove('jmp'); void el.offsetWidth; el.classList.add('jmp'); hearts(rel(el), 3); setI((x) => (x + 1) % tips.length); };
+  return (
+    <div className="hello tap" onClick={poke}><Img n="p_wave" className="hp" ref={ref} />
+      <div className="hb"><b>{nm}, {hi}!</b><span key={i} className="ht">{tips[i]}</span></div></div>
+  );
+}
 function LvCard({ me }) {
-  const L = me.level, pct = L.next > L.cur ? (L.exp - L.cur) / (L.next - L.cur) * 100 : 100;
+  const L = me.level;
   return (
     <div className="card tap" onClick={() => go('items')}><div className="lvc"><div className="ava"><span className="clip"><Img n={me.user.avatar} /></span><span className="lv">Lv.{L.level}</span></div>
-      <div className="grow"><div className="cap">{L.title || me.user.title || ''}</div><div className="h3">{me.user.nickname}</div>
-        <div className="expbar mt8"><Grow pct={pct} /></div><div className="between cap mt4"><span>EXP {won(L.exp)}</span><span>다음 레벨까지 {won(Math.max(0, L.next - L.exp))}</span></div></div></div></div>
+      <div className="grow"><div className="cap">{L.title || me.user.title || ''}</div><div className="h3">{me.user.nickname}</div><div className="cap mt4">지금 <b>Lv.{L.level}</b> · 모은 경험치 {won(L.exp)}</div></div></div>
+      <LvProgress L={L} /></div>
   );
 }
 export function GoalRow({ g }) {
@@ -110,19 +123,20 @@ function KHome() {
   return (
     <Screen h={<TopBar />}>
       <div className="pad stg home">
-        <Wallet me={me} wref={wal}><button onClick={() => go('market')}>마켓</button><button onClick={allowReq}>용돈 요청</button><button onClick={() => go('k_wallet')}>내역</button></Wallet>
+        <Hello me={me} quizLeft={todo.length} goal={act[0]} />
+        <Wallet me={me} wref={wal}><button onClick={() => go('market')}><Img n="o_basket" />마켓</button><button onClick={allowReq}><Img n="o_mail" />용돈 요청</button><button onClick={() => go('k_wallet')}><Img n="o_notes" />내역</button></Wallet>
         <div className="mt12"><LvCard me={me} /></div>
         {ct?.status === 'sent' && <div className="noti mt12 tap" onClick={() => go('contract')}><span className="nn"><Img n="o_notes" /></span><div className="grow"><b>보호자가 용돈 계약서를 보냈어요</b><div className="cap">확인하고 서명해 주세요</div></div><Chev /></div>}
-        <div className="between mt24 sech"><b className="h3">오늘의 퀴즈</b><button className="more" onClick={() => go('k_quiz', {}, 'tab')}>전체 보기</button></div>
+        <div className="between mt24 sech"><b className="h3"><Img n="o_q" className="shi" />오늘의 퀴즈</b><button className="more" onClick={() => go('k_quiz', {}, 'tab')}>전체 보기<Chev /></button></div>
         <div className="hdeck mt8">{(todo.length ? todo : quiz).map((q, i) => (
           <button key={q.id} className={cx('hq tap', q.correct && 'done')} style={{ background: QCOLORS[(q.tile - 1) % 8], animationDelay: i * 70 + 'ms' }} onClick={() => go('quiz', { id: q.id })}>
             <span className="ch">{q.category}</span><Img n={q.image || QIMG[q.category] || 'o_q'} /><div className="tt">{q.kind === 'ox' ? 'OX 퀴즈' : q.kind === 'essay' ? '나의 생각' : '골라봐!'}</div><div className="dd">{q.question}</div></button>))}</div>
-        <div className="between mt16 sech"><b className="h3">모으기</b><button className="more" onClick={() => go('k_moa', {}, 'tab')}>전체 보기</button></div>
+        <div className="between mt16 sech"><b className="h3"><Img n="o_piggy" className="shi" />모으기</b><button className="more" onClick={() => go('k_moa', {}, 'tab')}>전체 보기<Chev /></button></div>
         {act.length ? act.slice(0, 2).map((g) => <GoalRow key={g.id} g={g} />) : <button className="card tap mt12 row" style={{ width: '100%' }} onClick={() => go('goal_new')}><Img n="o_piggycoin" style={{ width: 48 }} /><div className="grow" style={{ textAlign: 'left' }}><b>갖고 싶은 게 있어?</b><div className="cap">목표를 정하고 돈을 모아봐</div></div><Chev /></button>}
         <Missions me={me} list={MISSIONS_KID} onAct={missionGo} />
         <div className="g2 mt12">
-          <button className="card tap center" onClick={() => go('diary')}><Img n="o_diary" style={{ width: 50, margin: '0 auto' }} /><b className="mt8" style={{ display: 'block' }}>소비일기</b></button>
-          <button className="card tap center" onClick={() => go('badges')}><Img n="r_trophy" style={{ width: 50, margin: '0 auto' }} /><b className="mt8" style={{ display: 'block' }}>나의 배지</b></button>
+          <button className="card tap center htile d" onClick={() => go('diary')}><Img n="o_diary" /><b>소비일기</b><span>오늘 쓴 돈 적어 보기</span></button>
+          <button className="card tap center htile b" onClick={() => go('badges')}><Img n="r_trophy" /><b>나의 배지</b><span>모은 배지 구경하기</span></button>
         </div>
       </div>
     </Screen>
@@ -138,7 +152,7 @@ function KWallet({ p }) {
   let last = '';
   return (
     <Screen h={<Hdr t={p.user ? '용돈 내역' : '내 지갑'} />}>
-      <div className="pad"><div className="g2 stg"><div className="card"><div className="cap">들어온 돈</div><b className="blue" style={{ fontSize: 20 }}>+<Count n={inc} /></b></div><div className="card"><div className="cap">나간 돈</div><b style={{ fontSize: 20 }}>{out ? '-' : ''}<Count n={out} /></b></div></div>
+      <div className="pad"><div className="g2 stg"><div className="card wsum in"><Img n="o_coinup" /><div className="cap">들어온 돈</div><b className="blue">+<Count n={inc} /></b></div><div className="card wsum out"><Img n="o_basket" /><div className="cap">나간 돈</div><b>{out ? '-' : ''}<Count n={out} /></b></div></div>
         <div className="stg">{rows.length ? rows.flatMap((t) => {
           const out2 = [];
           if (t.game_date !== last) out2.push(<div key={'d' + t.id} className="txd">{md(t.game_date)} {dw(t.game_date)}요일</div>);
@@ -291,12 +305,15 @@ function KMoa() {
   if (!gs) return <Screen h={<TopBar title="모으기" />}><Skel /></Screen>;
   const act = gs.filter((g) => ['active', 'requested', 'success'].includes(g.status)), past = gs.filter((g) => !act.includes(g));
   const total = gs.filter((g) => g.status === 'active').reduce((a, g) => a + g.saved + g.help_amount, 0);
+  const actN = gs.filter((g) => g.status === 'active').length;
   return (
     <Screen h={<TopBar title="모으기" />}>
-      <div className="pad stg"><div className="card row" style={{ background: 'linear-gradient(135deg,#E6F0FF,#F3E8FF)' }}><Img n="o_piggycoin" className="bob" style={{ width: 70 }} /><div className="grow"><div className="cap">지금 모으는 돈</div><div className="h2"><Count n={total} id="moatotal" />원</div></div></div>
+      <div className="pad stg"><div className="card row moahd"><i className="cn k1" /><i className="cn k2" /><Img n="o_piggycoin" className="bob" style={{ width: 76 }} /><div className="grow"><div className="cap">지금 모으는 돈</div><div className="h2"><Count n={total} id="moatotal" />원</div>{actN > 0 && <div className="moachip">{actN}개 목표를 모으는 중이에요</div>}</div></div>
         {act.length ? act.map((g) => <GoalRow key={g.id} g={g} />) : <div className="mt16"><Empty img="p_coinpig">아직 모으기가 없어요.<br />갖고 싶은 걸 정해볼까?</Empty></div>}
         <button className="btn shine mt16" onClick={() => go('goal_new')} disabled={gs.filter((g) => ['active', 'requested'].includes(g.status)).length >= 3}>새 모으기 만들기</button>
         {past.length > 0 && <><div className="h3 mt24">지난 모으기</div>{past.map((g) => <GoalRow key={g.id} g={g} />)}</>}
+        <div className="card mt24 moatip"><div className="row"><Img n="p_coinpig" className="bob" /><b>이렇게 모아 봐요</b></div>
+          <ol>{[['r_gift', '갖고 싶은 걸 하나 정해요'], ['o_coin', '용돈이 생기면 조금씩 넣어요'], ['r_heart', '보호자가 응원 카드를 보내 줘요'], ['r_trophy', '다 모으면 짠! 살 수 있어요']].map(([im, t], i) => <li key={i} style={{ '--i': i }}><span className="no">{i + 1}</span><Img n={im} />{t}</li>)}</ol></div>
       </div>
     </Screen>
   );
@@ -384,7 +401,7 @@ function Goal({ p }) {
     active: <div className="btns"><button className="btn gray" onClick={abandon}>그만두기</button><button className="btn shine" ref={depBtn} onClick={deposit}>돈 넣기</button></div>,
     success: <button className="btn shine green" onClick={buy}>모은 돈으로 사기</button>,
     requested: <button className="btn gray" onClick={abandon}>요청 취소</button>,
-  }[g.status] || (!g.reflected && ['fail', 'purchased'].includes(g.status) ? <button className="btn" onClick={() => reflect(g.id)}>돌아보기 쓰고 +30 EXP</button> : null);
+  }[g.status] || (!g.reflected && ['fail', 'purchased'].includes(g.status) ? <button className="btn" onClick={() => reflect(g.id)}>돌아보기 쓰고 경험치 +30</button> : null);
   const cheers = g.cheers || [];
   return (
     <Screen h={<Hdr t={g.name} />} foot={foot}>
@@ -689,7 +706,7 @@ function KQuiz() {
         {tab === 'map' ? <>
           <div className="card mt8 kmcard"><KoreaMap qs={qs} cur={cur} avatar={me.user.avatar} /></div>
           {cur ? <button className="btn big shine mt8" onClick={() => go('quiz', { id: cur.id })}>{KCITY[ci]?.[0] || ci + 1}에서 '{qCat(cur)}' 풀기</button> : <div className="mt16"><Say img="p_trophy">전국 여행 완주! 이번 달 퀴즈를 모두 풀었어</Say></div>}
-          <div className="sub mt8 center">정답마다 30 EXP · 틀리면 힌트를 보고 다시 도전해요</div>
+          <div className="qtip mt12"><Img n="r_lvup" /><span>정답마다 <b>경험치 +30</b><br />틀려도 힌트를 보고 다시 도전할 수 있어요</span></div>
         </> : <div className="qlist mt12">{qs.map((q, i) => (
           <button key={q.id} className={cx('qrow tap', q === cur && 'cur')} onClick={() => go('quiz', { id: q.id })}><span className="qi" style={{ background: QCOLORS[(q.tile - 1) % 8] + '22' }}><Img n={q.image || QIMG[q.category] || 'o_q'} /></span>
             <span className="grow"><span className="qc"><em>{KCITY[i]?.[0] || q.tile + '번'}</em>{q.kind === 'ox' ? 'OX 퀴즈' : q.kind === 'essay' ? '나의 생각' : '골라봐'}</span><b>{qCat(q)}</b></span>

@@ -95,7 +95,8 @@ async function addExp(c, u, amount, source, gd) {
 }
 async function levelInfo(c, u) {
   const r = await q1(c, `SELECT (SELECT need_exp FROM levels WHERE level = $1) AS cur, (SELECT need_exp FROM levels WHERE level = $1 + 1) AS nxt`, [u.level]);
-  return { level: u.level, exp: u.exp, cur: r.cur ?? 0, next: r.nxt ?? r.cur ?? 0, title: u.title };
+  const reward = await q1(c, `SELECT name, asset, unlock_level AS level FROM items WHERE kind <> 'title' AND unlock_level > $1 ORDER BY unlock_level, id LIMIT 1`, [u.level]);
+  return { level: u.level, exp: u.exp, cur: r.cur ?? 0, next: r.nxt ?? r.cur ?? 0, title: u.title, reward: reward || null };
 }
 async function newUser(c, fid, o) {
   const fc = o.role === 'kid' ? 'PG-' + Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('') : null;
@@ -1016,7 +1017,7 @@ async function itemEquip(uid, b) {
     const me = await ctx(c, uid);
     const it = await q1(c, 'SELECT * FROM items WHERE id = $1', [int(b.itemId, 1, 1e6, '아이템')]);
     if (!it) bad('없는 아이템');
-    if (me.level < it.unlock_level) bad(`Lv.${it.unlock_level}에 열려요`);
+    if (me.level < it.unlock_level) bad(`Lv.${it.unlock_level}이 되면 받을 수 있어요`);
     if (it.kind === 'title') await c.query('UPDATE users SET title = $2 WHERE id = $1', [me.id, it.name]);
     else await c.query('UPDATE users SET avatar = $2 WHERE id = $1', [me.id, it.asset]);
     return { ok: true };

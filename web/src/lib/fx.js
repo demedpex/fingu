@@ -138,7 +138,7 @@ export function hearts(at, n = 7, img = 'r_heart') {
   haptic(10);
 }
 /* +EXP 콤보 뱃지 */
-export function expPop(at, txt = '+10 EXP') {
+export function expPop(at, txt = '경험치 +10') {
   const p = at?.x !== undefined ? at : rel(at);
   const b = document.createElement('div'); b.className = 'exppop'; b.innerHTML = `<img src="${A('r_lvup')}"><b></b>`; b.querySelector('b').textContent = txt;
   b.style.cssText = `left:${p.x}px;top:${p.y}px`;

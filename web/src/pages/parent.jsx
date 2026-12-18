@@ -122,6 +122,8 @@ function PMoa() {
           <div className="btns mt12"><button className="btn sm gray" onClick={() => reject(g)}>거절</button><button className="btn sm shine" onClick={(e) => approve(g, e)}>승인하기</button></div></div></div>)}
         {rest.map((g) => <GoalRow key={g.id} g={g} />)}
         {!gs.length && <div className="mt16"><Empty img="p_coinpig">{k?.nickname || '아이'}의 모으기가 아직 없어요</Empty></div>}
+        <div className="card mt24 moatip"><div className="row"><Img n="p_cheer" className="bob" /><b>이렇게 함께해 주세요</b></div>
+          <ol>{[['o_notes', '아이가 목표를 만들면 승인해 주세요'], ['o_piggycoin', '필요하면 지원금을 보태 줄 수 있어요'], ['r_heart', '목표를 눌러 응원 카드를 보내 보세요'], ['r_trophy', '다 모으면 함께 축하해 주세요']].map(([im, t], i) => <li key={i} style={{ '--i': i }}><span className="no">{i + 1}</span><Img n={im} />{t}</li>)}</ol></div>
       </div>
     </Screen>
   );

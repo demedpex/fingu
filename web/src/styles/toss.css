@@ -741,3 +741,99 @@ img.wico{width:64px;height:64px;object-fit:contain;margin:0 auto 8px;display:blo
 .wallet.pouch .amt.long{font-size:31px}
 .wallet.pouch .hint{position:relative;z-index:1;font-size:13px;font-weight:600;opacity:.88;margin-top:2px}
 .wallet.pouch .acts{margin-top:16px}
+
+/* 레벨 진행 */
+.lvp{margin-top:14px}
+.lvp-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;font-weight:700;color:var(--g700,#4E5968)}
+.lvp-t b{color:#FF8A00;font-weight:900}
+.lvp-t em{font-style:normal;font-size:12px;font-weight:800;color:var(--g500,#8B95A1)}
+.lvp-r{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:14px;background:linear-gradient(90deg,#FFF6D8,#FFEFF6);font-size:13.5px;font-weight:700;color:#333D4B}
+.lvp-r img{width:40px;height:40px;object-fit:contain;flex:none;background:#fff;border-radius:12px;padding:3px}
+.lvp-r b{color:#7B5CFF;font-weight:900}
+.lvp-r.none{justify-content:center}
+.lvp-h{margin-top:8px;font-size:12px;color:var(--g500,#8B95A1);text-align:center}
+
+/* ── 홈 아기자기 ── */
+.home{position:relative;isolation:isolate}
+.home:before{content:"";position:absolute;left:-20px;right:-20px;top:0;height:560px;z-index:-1;pointer-events:none;
+  background:radial-gradient(150px 110px at 86% 24%,rgba(255,214,102,.32),transparent 70%),radial-gradient(200px 140px at 6% 30%,rgba(255,170,210,.28),transparent 70%),radial-gradient(240px 160px at 90% 62%,rgba(140,200,255,.30),transparent 70%)}
+/* 인사 말풍선 */
+.hello{display:flex;align-items:flex-end;gap:6px;margin:2px 0 12px;cursor:pointer}
+.hello .hp{width:62px;height:62px;object-fit:contain;flex:none;transform-origin:50% 90%;animation:hwave 2.8s ease-in-out infinite}
+.hello .hp.jmp{animation:hjump .6s cubic-bezier(.3,1.6,.5,1)}
+.hello .hb{position:relative;background:#fff;border-radius:18px 18px 18px 6px;padding:10px 14px;box-shadow:0 6px 16px rgba(52,139,255,.12);flex:1;min-width:0;margin-bottom:8px}
+.hello .hb:before{content:"";position:absolute;left:-6px;bottom:6px;width:12px;height:12px;background:#fff;transform:rotate(45deg);border-radius:2px}
+.hello .hb b{display:block;font-size:15px;font-weight:900;color:var(--g900)}
+.hello .ht{display:block;font-size:13px;font-weight:600;color:var(--g500);margin-top:2px;animation:htin .45s ease both}
+@keyframes hwave{0%,60%,100%{transform:rotate(0)}68%{transform:rotate(-9deg)}76%{transform:rotate(7deg)}84%{transform:rotate(-5deg)}92%{transform:rotate(3deg)}}
+@keyframes hjump{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-14px) scale(1.08,.94)}70%{transform:translateY(0) scale(.94,1.06)}100%{transform:none}}
+@keyframes htin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* 지갑 버튼 아이콘 */
+.wallet.pouch .acts button{display:flex;align-items:center;justify-content:center;gap:5px;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
+.wallet.pouch .acts button img{width:22px;height:22px;object-fit:contain;flex:none;transition:transform .3s}
+.wallet.pouch .acts button:active{transform:scale(.92)}
+.wallet.pouch .acts button:active img{transform:rotate(-14deg) scale(1.2)}
+/* 섹션 제목 */
+.home .sech .h3{display:flex;align-items:center;gap:6px}
+.home .sech .shi{width:30px;height:30px;object-fit:contain;animation:shwig 3.4s ease-in-out infinite}
+.home .sech:nth-of-type(2n) .shi{animation-delay:-1.7s}
+.home .more{display:flex;align-items:center;gap:2px;background:#fff;border-radius:99px;padding:6px 8px 6px 12px;box-shadow:0 2px 8px rgba(0,0,0,.05);font-size:13px}
+.home .more svg{width:14px;height:14px}
+@keyframes shwig{0%,70%,100%{transform:rotate(0)}76%{transform:rotate(-12deg) scale(1.1)}84%{transform:rotate(10deg) scale(1.1)}92%{transform:rotate(-4deg)}}
+/* 퀴즈 카드 방울 장식 */
+.hq:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(circle at 85% 18%,rgba(255,255,255,.28) 0 22px,transparent 23px),radial-gradient(circle at 12% 78%,rgba(255,255,255,.18) 0 34px,transparent 35px),radial-gradient(circle at 92% 92%,rgba(255,255,255,.14) 0 14px,transparent 15px)}
+.hq>*{position:relative;z-index:1}
+.hq .ch{position:absolute}
+.hq:active img{transform:scale(1.12) rotate(-6deg);transition:transform .2s}
+/* 모으기 진행바: 사탕 줄무늬 */
+.home .gcard .bar{height:12px;background:#EAF2FF}
+.home .gcard .bar i{background-color:var(--sky)!important;background-image:repeating-linear-gradient(-45deg,rgba(255,255,255,.28) 0 8px,transparent 8px 16px);background-size:22.6px 22.6px;animation:candy 1s linear infinite}
+.home .gcard .minijar img{animation:bob 2.8s ease-in-out infinite}
+@keyframes candy{to{background-position:22.6px 0}}
+/* 일기 · 배지 타일 */
+.home .htile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:20px 10px 18px!important;position:relative;overflow:hidden}
+.home .htile img{width:58px;height:58px;object-fit:contain;margin-bottom:6px;animation:bob 3s ease-in-out infinite}
+.home .htile.b img{animation-delay:-1.5s}
+.home .htile b{font-size:16.5px}
+.home .htile span{font-size:12.5px;font-weight:600;color:var(--g500)}
+.home .htile.d{background:linear-gradient(160deg,#FFF4E2,#fff 70%)}
+.home .htile.b{background:linear-gradient(160deg,#F1EBFF,#fff 70%)}
+.home .htile:after{content:"";position:absolute;width:70px;height:70px;border-radius:50%;right:-22px;top:-22px;background:rgba(255,255,255,.7)}
+/* 레벨 보상 아이콘 흔들 */
+.lvp-r img{animation:shwig 3s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.hello .hp,.home .sech .shi,.home .gcard .bar i,.home .htile img,.lvp-r img{animation:none}}
+
+/* ── 전체 점검 보완 ── */
+/* 테스트 버튼에 마지막 내용이 가리지 않게 */
+.pg:has(.fab) .body{padding-bottom:96px}
+/* 배지 그림 크기 고정 */
+.bdg .bimg img{width:50px;height:50px;object-fit:contain}
+.bdg b{margin-top:4px}
+/* 퀴즈 안내 */
+.qtip{display:flex;align-items:center;gap:10px;background:#FFF8E1;border-radius:16px;padding:12px 14px;font-size:13.5px;font-weight:600;color:var(--g700,#4E5968);line-height:1.45}
+.qtip img{width:34px;height:34px;object-fit:contain;flex:none;animation:shwig 3s ease-in-out infinite}
+.qtip b{color:#FF8A00}
+/* 모으기 */
+.moahd{position:relative;overflow:hidden;background:linear-gradient(135deg,#E6F0FF,#F3E8FF)}
+.moahd .cn{position:absolute;border-radius:50%;background:rgba(255,255,255,.55)}
+.moahd .k1{width:90px;height:90px;right:-24px;top:-30px}
+.moahd .k2{width:40px;height:40px;right:60px;bottom:-14px}
+.moachip{display:inline-block;margin-top:6px;background:#fff;color:var(--sky);font-size:12px;font-weight:800;padding:4px 10px;border-radius:99px}
+.moatip{background:linear-gradient(160deg,#FFF7E6,#fff 60%)}
+.moatip .row{gap:8px}
+.moatip .row img{width:44px;height:44px;object-fit:contain}
+.moatip .row b{font-size:17px}
+.moatip ol{list-style:none;margin:12px 0 2px;padding:0;display:grid;gap:8px}
+.moatip li{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:10px 12px;font-size:14.5px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.04);animation:htin .5s ease both;animation-delay:calc(var(--i) * 90ms + .2s)}
+.moatip li img{width:28px;height:28px;object-fit:contain}
+.moatip .no{width:22px;height:22px;border-radius:50%;background:#FFB020;color:#fff;font-size:12px;font-weight:900;display:grid;place-items:center;flex:none}
+/* 지갑 요약 */
+.wsum{position:relative;overflow:hidden}
+.wsum img{position:absolute;right:8px;top:8px;width:40px;height:40px;object-fit:contain;animation:bob 3s ease-in-out infinite}
+.wsum b{display:block;font-size:21px;margin-top:2px}
+.wsum.in{background:linear-gradient(150deg,#E8F2FF,#fff 75%)}
+.wsum.out{background:linear-gradient(150deg,#FFEDF3,#fff 75%)}
+.wsum.out img{animation-delay:-1.5s}
+/* 더보기 메뉴 아이콘 톡 */
+.mrow:active img{transform:scale(1.15) rotate(-8deg);transition:transform .15s}

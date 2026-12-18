@@ -193,3 +193,20 @@ export function Screen({ h, children, foot, bodyCls, bodyStyle, bodyRef }) {
   return (<>{h}<div className={cx('body', bodyCls)} style={bodyStyle} ref={bodyRef}>{children}</div>{foot && <div className="foot">{foot}</div>}</>);
 }
 export { won };
+
+/* 레벨 진행: 다음 레벨까지 남은 경험치 + 다음에 받을 아이템 */
+export function LvProgress({ L, reward = true }) {
+  const max = !(L.next > L.cur), left = Math.max(0, L.next - L.exp);
+  const pct = max ? 100 : (L.exp - L.cur) / (L.next - L.cur) * 100;
+  const r = L.reward;
+  return (
+    <div className="lvp">
+      <div className="lvp-t"><span>{max ? <b>최고 레벨이에요!</b> : <>경험치 <b>{won(left)}</b>만 더 모으면 <b>Lv.{L.level + 1}</b>!</>}</span><em>{Math.floor(pct)}%</em></div>
+      <div className="expbar mt8"><Grow pct={pct} /></div>
+      {reward && (r
+        ? <div className="lvp-r"><Img n={r.asset} /><span><b>Lv.{r.level}</b>이 되면 <b>{r.name}</b> 아이템을 받아요!</span></div>
+        : <div className="lvp-r none"><span>모든 아이템을 다 모았어요! 멋져요</span></div>)}
+      {reward && <div className="lvp-h">퀴즈 · 저금 · 소비일기로 경험치를 모아 레벨을 올려요</div>}
+    </div>
+  );
+}
