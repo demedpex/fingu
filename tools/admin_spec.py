@@ -41,7 +41,7 @@ IA = [
 # ───────── 화면 (ID, 이름, 경로, 권한, 캡처, 설명) ─────────
 SCREENS = [
  ('A-01', '로그인', '/admin', '모든 관리자', 'login', [
-  '앱 회원과 따로 있는 관리자 계정으로 들어가요.',
+  '관리자 계정은 앱 회원 계정과 따로 있어요.',
   '2단계 인증(OTP)을 켠 계정은 6자리 코드를 한 번 더 넣어요.',
   '비밀번호를 5번 틀리면 30분 동안 잠겨요.',
   '임시 비밀번호로 처음 들어오면 비밀번호를 바꿔야 다음으로 넘어가요.',
@@ -74,8 +74,8 @@ SCREENS = [
   '그림을 비워 두면 주제별 기본 그림이 나와요.']),
  ('A-06', '예비 문제 가져오기', '퀴즈판 편집 · [예비 문제 가져오기]', '고치기: 최고 관리자 · 콘텐츠 편집자', 'bankpick', [
   '사용여부가 켜진 예비 문제만 목록에 나와요.',
-  '주제, 유형, 검색어로 걸러요. 처음에는 지금 칸의 유형으로 걸러진 상태예요.',
-  '문제를 고르면 확인을 거쳐 지금 칸에 내용이 채워져요. [이 칸 저장]을 눌러야 반영돼요.',
+  '주제, 유형, 검색어로 걸러요. 처음 열면 지금 칸과 같은 유형만 보여요.',
+  '문제를 고르고 확인하면 지금 칸에 내용이 채워져요. [이 칸 저장]을 눌러야 반영돼요.',
   '저장하면 그 예비 문제의 ‘쓴 횟수’가 1 올라가요.']),
  ('A-07', '예비 문제', '/admin/bank', '보기: 모든 관리자 · 고치기: 최고 관리자 · 콘텐츠 편집자', 'bank', [
   '퀴즈판에 가져다 쓸 문제를 모아 두는 곳이에요.',
@@ -168,7 +168,7 @@ TABLES = [
  ('admin_audit_logs', '감사 로그', [('admin_id', '누가'), ('action', '무엇을 (login, quiz_save, set_publish, bank_save, media_upload …)'), ('target', '대상'), ('detail', '바꾸기 전과 후 (jsonb)'), ('ip · created_at', '어디서, 언제')]),
  ('quiz_sets', '퀴즈판', [('title', '이름'), ('month', '적용 달 (YYYY-MM)'), ('age_band', '대상 나이대 (비우면 전체)'), ('status', 'draft · review · published · archived'), ('memo', '반려 사유'), ('published_at', '발행 시각')]),
  ('quizzes', '퀴즈 문제', [('set_id · tile', '어느 판의 몇 번 칸'), ('category · kind', '주제, 유형'), ('question · options · answer', '문제, 보기, 정답'), ('hint · explanation', '힌트, 정답 설명'), ('exp · image', '경험치, 그림 키')]),
- ('quiz_answers', '퀴즈 풀이 기록', [('attempt', '1 = 첫 시도, 2 = 힌트 본 뒤'), ('retry', '힌트로 이어진 첫 오답')]),
+ ('quiz_answers', '퀴즈 풀이 기록', [('attempt', '1 = 첫 시도, 2 = 힌트 본 뒤'), ('retry', '첫 시도에 틀려서 힌트를 본 기록')]),
  ('quiz_bank', '예비 문제', [('category · kind · question', '주제, 유형, 문제'), ('options · answer · explanation · hint', '보기, 정답, 정답 설명, 힌트'), ('exp · image', '경험치, 그림 키'), ('active', '사용여부'), ('memo', '관리자 메모'), ('used', '퀴즈판에 가져다 쓴 횟수')]),
  ('media', '올린 그림', [('title · name', '그림 이름, 원래 파일 이름'), ('mime · data · bytes', '형식, 그림 데이터, 용량'), ('w · h', '크기'), ('active', '사용여부')]),
  ('users (추가 컬럼)', '앱 회원', [('last_seen_at', '최근 활동 시각 (활동 회원 집계)')]),
@@ -191,7 +191,7 @@ SEC = [
  ('세션', '서명된 쿠키(HttpOnly, SameSite=Strict)를 써요. 비밀번호를 바꾸면 기존 로그인이 모두 끊겨요.'),
  ('요청 보호', '쓰기 요청에는 x-admin 헤더가 있어야 해요 (CSRF 방지). 서버에서 역할 권한을 한 번 더 확인해요.'),
  ('IP 제한', '환경변수 ADMIN_IPS를 넣으면 그 IP에서만 열려요. 지금은 비어 있어서 제한이 없어요.'),
- ('그림 검사', '파일 앞부분 바이트로 진짜 형식인지 확인해요. SVG는 막아요. 그림 응답은 nosniff와 CSP로 보내요.'),
+ ('그림 검사', '파일 앞부분 바이트로 진짜 형식인지 확인해요. SVG는 막아요. 그림을 보낼 때 nosniff, CSP 헤더를 붙여요.'),
  ('검색 노출', '관리자 화면과 이 설계서에는 noindex를 붙여요. 관리자 화면은 다른 사이트 안에 띄울 수 없어요(x-frame-options: DENY).'),
  ('이 문서', '/admin-spec 주소예요. 관리자로 로그인한 사람만 열 수 있고, 아니면 로그인 화면으로 보내요.'),
 ]
@@ -277,30 +277,30 @@ code{{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--sky);f
 <div><b>구성</b>앱과 같은 서버, 같은 Neon DB를 써요. API는 <code>/api/admin/*</code>예요.</div>
 <div><b>규모</b>화면 {len(SCREENS)}개 · 관리자 역할 {len(ROLES)}가지 · 관리자용 테이블 {len(TABLES)}개</div></div></section>
 
-<section id="ia"><div class="eb">Menu</div><h2>메뉴 구조</h2><p class="lead">왼쪽 메뉴예요. 역할에 권한이 없는 메뉴는 보이지 않아요.</p><div class="ia">{ia}</div></section>
+<section id="ia"><h2>메뉴 구조</h2><p class="lead">왼쪽 메뉴예요. 권한이 없는 메뉴는 보이지 않아요.</p><div class="ia">{ia}</div></section>
 
-<section id="role"><div class="eb">Roles</div><h2>역할과 권한</h2><p class="lead">권한은 화면과 서버에서 모두 확인해요.</p>
+<section id="role"><h2>역할과 권한</h2><p class="lead">권한은 화면과 서버에서 모두 확인해요.</p>
 <table class="list perm"><thead><tr><th>할 수 있는 일</th>{"".join(f'<th class="c">{E(n)}</th>' for n, _ in ROLES)}</tr></thead><tbody>{perm_rows}</tbody></table></section>
 
-<section id="list"><div class="eb">Screen List</div><h2>화면 목록</h2><table class="list"><thead><tr><th>ID</th><th>화면</th><th>경로</th><th>권한</th></tr></thead><tbody>{lst}</tbody></table></section>
+<section id="list"><h2>화면 목록</h2><table class="list"><thead><tr><th>ID</th><th>화면</th><th>경로</th><th>권한</th></tr></thead><tbody>{lst}</tbody></table></section>
 
-<section id="screens"><div class="eb">Screens</div><h2>화면 상세</h2><p class="lead">실제 화면과 화면별 기능이에요. 숫자는 {AS_OF} 데이터예요.</p>{detail}</section>
+<section id="screens"><h2>화면 상세</h2><p class="lead">실제 화면과 화면별 기능이에요. 숫자는 {AS_OF} 데이터예요.</p>{detail}</section>
 
-<section id="rule"><div class="eb">Rules</div><h2>퀴즈 운영 규칙</h2><p class="lead">퀴즈판은 네 가지 상태를 가져요.</p>
+<section id="rule"><h2>퀴즈 운영 규칙</h2><p class="lead">퀴즈판 상태는 네 가지예요.</p>
 <div class="flow">{states}</div>
 <table class="list"><thead><tr><th>바뀌는 상태</th><th>버튼 · 계기</th><th>조건</th></tr></thead><tbody>{flow}</tbody></table>
 <div class="rls">{rules}</div></section>
 
-<section id="kpi"><div class="eb">Metrics</div><h2>통계 지표</h2><p class="lead">통계 화면의 숫자가 어떻게 세어지는지와 어느 데이터에서 나오는지예요.</p>
+<section id="kpi"><h2>통계 지표</h2><p class="lead">통계 화면의 숫자를 어떻게 세는지, 어느 데이터에서 가져오는지 정리했어요.</p>
 <table class="list"><thead><tr><th>지표</th><th>정의</th><th>데이터</th></tr></thead><tbody>{mets}</tbody></table>
 <div class="note">기본은 <b>실제 날짜</b>로 세요. ‘첫 결제 후 주차별’ 통계만 <b>앱 안 날짜</b>로 세요(앱에 시간 여행 기능이 있어서 날짜가 두 가지예요). 봇 계정은 항상 빼요.</div></section>
 
-<section id="data"><div class="eb">Data</div><h2>데이터</h2><p class="lead">관리자 기능이 쓰는 테이블과 컬럼이에요. 앱의 나머지 테이블은 앱 화면설계서의 ERD에 있어요.</p><div class="dbs">{tabs}</div>
+<section id="data"><h2>데이터</h2><p class="lead">관리자 기능이 쓰는 테이블과 컬럼이에요. 앱의 나머지 테이블은 앱 화면설계서의 ERD에 있어요.</p><div class="dbs">{tabs}</div>
 <h3>그림 키</h3><table class="list"><thead><tr><th>키 모양</th><th>종류</th><th>주소</th></tr></thead><tbody>{keys}</tbody></table></section>
 
-<section id="api"><div class="eb">API</div><h2>관리자 API</h2><p class="lead">모두 <code>/api/admin</code> 아래에 있어요. 로그인 쿠키가 있어야 하고, 쓰기 요청에는 <code>x-admin: 1</code> 헤더가 필요해요.</p><div class="apis">{api}</div></section>
+<section id="api"><h2>관리자 API</h2><p class="lead">모두 <code>/api/admin</code> 아래에 있어요. 로그인 쿠키가 있어야 하고, 쓰기 요청에는 <code>x-admin: 1</code> 헤더가 필요해요.</p><div class="apis">{api}</div></section>
 
-<section id="sec"><div class="eb">Security</div><h2>보안과 접근</h2><div class="pol">{sec}</div></section>
+<section id="sec"><h2>보안과 접근</h2><div class="pol">{sec}</div></section>
 </main>
 <script>
 const L=[...document.querySelectorAll('nav a')],S=L.map(a=>document.querySelector(a.getAttribute('href')));
