@@ -104,7 +104,7 @@ export async function handler(req, res) {
       if (await serveFile(res, DIST, 'admin.html', 'no-cache')) return;
     }
     const rel = path === '/' ? 'index.html' : path.slice(1);
-    if (await serveFile(res, DIST, rel, rel.startsWith('assets-') || rel.startsWith('_v/') ? 'public, max-age=31536000, immutable' : 'no-cache')) return;
+    if (await serveFile(res, DIST, rel, rel.startsWith('assets-') || rel.startsWith('_v/') ? 'public, max-age=31536000, immutable' : 'no-cache', req)) return;
     if (!extname(path) && await serveFile(res, DIST, 'index.html', 'no-cache')) return; // SPA
     json(res, 404, { error: 'not found' });
   } catch (e) {

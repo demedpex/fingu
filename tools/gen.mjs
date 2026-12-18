@@ -83,6 +83,10 @@ const JOBS = {
   c_skate: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute pair of white ice skates with sky-blue laces on a small ice patch. ${ICON}`, ar: "1:1", cut: true },
   // ── 소개 가이드 페이지 ──
   g_hero: { refs: ["p_family.webp", "p_main.webp", "o_coin.webp"], prompt: `Wide promotional key visual: the same penguin parent and small child penguin (exactly like the references) standing together happily, the child holding a glowing smartphone, gold coins, a pink piggy bank, a small stock chart card and a quiz card floating around them like playful icons. Clean vivid sky-blue (#348BFF) background with soft white arch shapes, a few sparkles. Characters center-right, empty space on the left. ${STYLE}`, ar: "16:9" },
+  // 홍보영상 오프닝용 포즈
+  v_empty: { refs: ["e_sweat.webp", "p_main.webp", "o_purse.webp"], prompt: `The same black-and-white penguin character (exactly like the second reference) looking shocked with wide eyes and a big sweat drop, holding a wide-open empty brown wallet upside down, one tiny grey moth fluttering out of the wallet. ${ICON}`, ar: "1:1", cut: true },
+  v_shop: { refs: ["p_main.webp", "o_bag.webp", "o_coin.webp"], prompt: `The same black-and-white penguin character (exactly like the first reference) happily walking with many colorful shopping bags hanging on both flippers, holding a bubble tea cup, eyes closed with joy. ${ICON}`, ar: "1:1", cut: true },
+  v_hero: { refs: ["p_jump.webp", "p_main.webp", "o_coin.webp"], prompt: `The same black-and-white penguin character (exactly like the second reference) in a confident superhero pose, one flipper raised to the sky holding a shiny gold coin, small sky-blue cape flowing, big confident smile. ${ICON}`, ar: "1:1", cut: true },
   g_start: { refs: ["p_wave.webp", "o_coin.webp"], prompt: `The same penguin character (exactly like the reference) cheerfully waving and pointing forward, holding a smartphone in the other flipper. ${ICON}`, ar: "1:1", cut: true },
 };
 

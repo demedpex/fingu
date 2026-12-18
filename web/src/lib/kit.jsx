@@ -18,6 +18,7 @@ const SV = {
   arr: <path d="M5 12h13M13 6l6 6-6 6" />,
   bksp: <><path d="M9 5h10a2 2 0 012 2v10a2 2 0 01-2 2H9l-6-7z" /><path d="M12.5 9.5l5 5M17.5 9.5l-5 5" /></>,
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+  menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" />,
 };
 const SVF = {
   up: <path d="M12 4.5c.5 0 .9.2 1.2.6l7 10.2c.7 1-.0 2.2-1.2 2.2H5c-1.2 0-1.9-1.3-1.2-2.2l7-10.2c.3-.4.7-.6 1.2-.6z" />,
@@ -71,6 +72,7 @@ export function TopBar({ title, dark }) {
       </button><span className="sp" />
       {me?.family && <DateChip date={me.family.gameDate} />}
       {!dark && <button className={cx('ibtn', me.unread && 'ringing')} onClick={() => go('noti')} aria-label="알림"><Ico n="bell" />{me.unread > 0 && <span className="badge">{me.unread > 9 ? '9+' : me.unread}</span>}</button>}
+      <button className="ibtn" style={dark ? { color: '#fff' } : undefined} onClick={() => go(isKid() ? 'k_more' : 'p_more', {}, 'tab')} aria-label="메뉴"><Ico n="menu" /></button>
     </div>
   );
 }

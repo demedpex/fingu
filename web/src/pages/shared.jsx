@@ -471,6 +471,19 @@ function Items() {
   );
 }
 
+/* ── 소개 영상 ── */
+function Promo() {
+  return (
+    <Screen h={<Hdr t="핀구 소개 영상" />}>
+      <div className="pad">
+        <div className="promov"><video src="/promo.mp4" poster="/promo_poster.jpg" controls playsInline preload="metadata" /></div>
+        <div className="card mt12"><div className="h3">게임처럼 배우는 우리 아이 첫 금융</div><div className="cap mt4">용돈 · 소비 · 저축 · 투자를 아이가 직접 해보며 배우고, 보호자는 보내고 · 허락하고 · 리포트로 확인해요.</div></div>
+        <button className="btn mt12" onClick={() => window.open('/guide', '_blank')}>사용 가이드 보기</button>
+      </div>
+    </Screen>
+  );
+}
+
 /* ── 더보기 (공통) ── */
 export function MoreMenu() {
   const me = useMe();
@@ -481,7 +494,7 @@ export function MoreMenu() {
   const L = me.level;
   return (
     <div className="pad stg">
-      <div className="card"><div className="lvc"><div className="ava"><span className="clip"><Img n={me.user.avatar} /></span>{kid && <span className="lv">Lv.{L.level}</span>}</div><div className="grow"><div className="cap">{kid ? <>아이<i className="sep" />{me.user.title}</> : '보호자'}</div><div className="h2">{me.user.nickname}</div>{me.user.loginId && <div className="cap mt4">아이디 {me.user.loginId}</div>}{kid && <div className="cap mt4">친구 코드 {me.user.friendCode}</div>}</div><button className="btn xs gray" onClick={editNick}>수정</button></div>
+      <div className="card"><div className="lvc"><div className="ava"><span className="clip"><Img n={me.user.avatar} /></span>{kid && <span className="lv">Lv.{L.level}</span>}</div><div className="grow"><div className="cap">{kid ? <>아이<i className="sep" />{me.user.title}</> : '보호자'}</div><div className="h2">{me.user.nickname}</div>{me.user.loginId && <div className="cap mt4">아이디 {me.user.loginId}</div>}</div><button className="btn xs gray" onClick={editNick}>수정</button></div>
         {kid && <div className="mt12"><LvProgress L={L} reward={false} /></div>}</div>
       <div className="card mt12" style={{ padding: '4px 16px' }}>
         <Row img="o_diary" t={kid ? '소비일기' : '아이 소비일기'} onClick={() => go('diary')} />
@@ -497,6 +510,7 @@ export function MoreMenu() {
       <div className="card mt12" style={{ padding: '4px 16px' }}>
         {me.members.some((m) => m.is_bot) && <Row img="p_hug" t="다른 가족 입장으로 보기" onClick={switchRole} />}
         <Row img="o_calendar" t="시간 여행" onClick={() => actions.timeSheet()} />
+        <Row img="p_party" t="핀구 소개 영상" onClick={() => go('promo')} />
         <Row img="p_book" t="핀구 소개 · 사용 가이드" onClick={() => window.open('/guide', '_blank')} />
         <Row img="o_report" t="화면설계서 보기" onClick={() => window.open('/spec', '_blank')} />
         <Row img="p_wave" t="로그아웃" onClick={resetDemo} />
@@ -636,5 +650,6 @@ export const sharedPages = {
   items: { C: Items },
   diary: { C: Diary },
   badges: { C: Badges },
+  promo: { C: Promo },
 };
 export { useCurKid };
