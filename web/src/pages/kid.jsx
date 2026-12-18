@@ -487,7 +487,7 @@ const STAB = {};
 const diff = (lv) => (lv <= 3 ? ['쉬움', 1] : lv <= 6 ? ['보통', 2] : ['어려움', 3]);
 function CaseRow({ c, s }) {
   const n = c.note, noPerm = !s.allowed, lvLock = s.level < c.unlock_level, lock = !n && (noPerm || lvLock);
-  const st = !n ? (noPerm ? '보호자가 허락하면 열려요' : lvLock ? `Lv.${c.unlock_level}이 되면 열려요` : '아직 수사 전이에요') : n.success === null ? `${md(n.result_on)}에 결과가 나와요` : n.success ? '추리에 성공했어요' : '추리가 빗나갔어요';
+  const st = !n ? (noPerm ? '보호자가 허락하면 열려요' : lvLock ? `Lv.${c.unlock_level}이 되면 열려요` : '아직 수사 전이에요') : !c.closed ? `${c.notes.length}곳 추리 중 · ${md(n.result_on)}에 결과${c.notes.length < c.companies.length ? ' · 더 추리할 수 있어요' : ''}` : c.notes.some((x) => x.success) ? `${c.notes.length}곳 중 ${c.notes.filter((x) => x.success).length}곳 추리 성공` : '추리가 빗나갔어요';
   const [dl, dn] = diff(c.unlock_level);
   const tap = () => {
     if (!lock) return go('case', { id: c.id });
@@ -497,7 +497,7 @@ function CaseRow({ c, s }) {
   };
   return (
     <div className={cx('case sm tap mt12', lock && 'lockd')} style={{ backgroundImage: `url(/assets/${c.seq % 2 ? 'bg_det_room' : 'bg_case'}.jpg)` }} onClick={tap}>
-      {n ? <span className={cx('seal', n.success && 'win')}>{n.success === null ? '결과 대기' : n.success ? '해결' : '실패'}</span> : lvLock && <span className="lvseal"><Img n="i_lock" />Lv.{c.unlock_level}</span>}
+      {n ? <span className={cx('seal', c.notes.some((x) => x.success) && 'win')}>{!c.closed ? '결과 대기' : c.notes.some((x) => x.success) ? '해결' : '실패'}</span> : lvLock && <span className="lvseal"><Img n="i_lock" />Lv.{c.unlock_level}</span>}
       <div className="ct"><span className="row" style={{ gap: 6 }}><span className="chip wh">사건 {c.seq}</span><span className={cx('dfc', 'd' + dn)}>{dl} {'★'.repeat(dn)}</span></span><b>{c.title}</b><div className="cap" style={{ color: '#D8DEF5' }}>{st}</div></div></div>);
 }
 function KCases() {
@@ -548,7 +548,7 @@ function KStock() {
   const tab = tabSel || STAB.v || (s.holdings.length ? 'own' : 'case');
   const solvedN = s.cases.filter((c) => c.note).length;
   const open = (c) => s.allowed && s.level >= c.unlock_level;
-  const now = [...s.cases.filter((c) => c.note && c.note.success === null), ...s.cases.filter((c) => !c.note && open(c))].slice(0, 2);
+  const now = [...s.cases.filter((c) => c.note && !c.closed), ...s.cases.filter((c) => !c.note && open(c))].slice(0, 2);
   const nextLock = s.cases.find((c) => s.level < c.unlock_level);
   return (
     <Screen h={<TopBar title="핀구탐정" dark />}>
@@ -587,14 +587,18 @@ function PriceCmp({ avg, now }) {
 const CS = {};
 function Case({ p }) {
   const [d] = useData(async () => { const s = await api('/stock'); return { c: s.cases.find((x) => x.id === p.id), s }; }, [p.id]);
-  const [st, setSt] = useState(() => CS[p.id] || { step: 0, flip: {}, solved: {}, co: null, pred: null, qty: 1, reason: '' });
+  const ck = p.id + (p.more ? 'm' : '');
+  const [st, setSt] = useState(() => CS[ck] || { step: 0, flip: {}, solved: {}, co: null, pred: null, qty: 1, reason: '' });
   const [busy, setBusy] = useState(false);
   const body = useRef();
-  useEffect(() => { CS[p.id] = st; }, [st]);
+  useEffect(() => { CS[ck] = st; }, [st]);
+  useEffect(() => { if (d && p.more && st.step < 2) setSt((x) => ({ ...x, step: 2, solved: Object.fromEntries(d.c.clues.map((k) => [k.key, 1])) })); }, [d]);
   if (!d) return <Screen h={<Hdr t="사건 파일" style={{ color: '#fff' }} />}><Skel /></Screen>;
   const { c, s } = d;
   const H = <Hdr t={c.title} style={{ color: '#fff' }} />;
-  if (c.note) return <CaseResult c={c} H={H} />;
+  if (c.note && (c.closed || !p.more)) return <CaseResult c={c} H={H} />;
+  if (p.more && st.step < 2) return <Screen h={H}><Skel /></Screen>;
+  const done = new Set(c.notes.map((n) => n.company_id));
   if (!s.allowed) return <Screen h={H}><div className="pad center mt32"><Img n="i_lock" style={{ width: 90, margin: '0 auto' }} /><div className="h3 mt16" style={{ color: '#fff' }}>보호자가 허락하면 열려요</div><button className="btn mt20" onClick={() => go('k_stock')}>돌아가기</button></div></Screen>;
   if (s.level < c.unlock_level) return <Screen h={H}><div className="pad center mt32"><Img n="i_lock" style={{ width: 90, margin: '0 auto' }} /><div className="h3 mt16" style={{ color: '#fff' }}>Lv.{c.unlock_level}이 되면 열려요</div><div className="cap mt8">경험치를 모아 레벨을 올려 봐요</div><button className="btn mt20" onClick={() => go('k_cases')}>사건 수첩으로</button></div></Screen>;
   const set = (o) => setSt((x) => ({ ...x, ...o }));
@@ -621,8 +625,8 @@ function Case({ p }) {
     setBusy(true);
     try {
       const r = await api('/stock/submit', { caseId: c.id, companyId: st.co, prediction: st.pred, qty: st.qty, reason: st.reason, clues: Object.keys(st.solved), quizScore: Object.keys(st.solved).length });
-      delete CS[c.id];
-      await celebrate({ img: 'p_det_mag', badge: 'r_stamp', kind: 'fire', title: '추리 제출 완료!', sub: `주식을 샀어요! 결과는 ${md(r.resultOn)}에 나와요\n시계 버튼으로 내일로 가봐!`, btn: '확인' });
+      delete CS[ck];
+      await celebrate({ img: 'p_det_mag', badge: 'r_stamp', kind: 'fire', title: '추리 제출 완료!', sub: `주식을 샀어요! 결과는 ${md(r.resultOn)}에 나와요\n결과 전까지 다른 회사도 추리할 수 있어요`, btn: '확인' });
       await refresh(); gotExp(r.exp);
     } finally { setBusy(false); }
   });
@@ -641,8 +645,8 @@ function Case({ p }) {
           {st.solved[k.key] ? <span className="chip mt8 okchip"><Img n="i_check" />단서 획득</span> : <button className="btn xs mt8" onClick={() => quiz(k)}>퀴즈 풀고 단서 얻기</button>}</div></div></div>))}</div>;
     f = <button className={cx('btn', all && 'shine')} disabled={!all} onClick={next}>{all ? '회사 조사하러 가기' : `단서 ${Object.keys(st.solved).length}/${c.clues.length}`}</button>;
   } else if (st.step === 2) {
-    b = <div className="pad"><div className="sub">사건과 관련된 회사예요. 어느 회사를 조사할까?</div>
-      <div className="cpick mt12">{c.companies.map((x) => <button key={x.id} className={st.co === x.id ? 'sel' : ''} onClick={() => set({ co: x.id })}><Img n={x.image} />{x.name}<span className="cap">{won(x.price)}원</span></button>)}</div>
+    b = <div className="pad"><div className="sub">{done.size ? `이미 ${done.size}곳을 추리했어요. 다른 회사도 조사해 볼까?` : '사건과 관련된 회사예요. 어느 회사를 조사할까?'}</div>
+      <div className="cpick mt12">{c.companies.map((x) => <button key={x.id} className={cx(st.co === x.id && 'sel', done.has(x.id) && 'dn')} onClick={() => (done.has(x.id) ? toast('이미 추리한 회사예요', 'i_check') : set({ co: x.id }))}>{done.has(x.id) && <em className="cdone">추리함</em>}<Img n={x.image} />{x.name}<span className="cap">{won(x.price)}원</span></button>)}</div>
       {co && <div className="ccard mt16" key={co.id} style={{ animation: 'pop .4s' }}><Img n={co.image} /><div className="h2">{co.name}</div><div className="def">{co.info.desc}</div>
         <div className="cinfo mt16"><div><span>업종</span><b>{co.info.sector}</b></div><div><span>재무 건강</span><b>{co.info.fin}등급</b></div><div><span>성장성</span><b className={co.info.grow === '높음' ? 'hi' : ''}>{co.info.grow}</b></div></div>
         <PriceCmp avg={co.info.avg3m} now={co.price} /></div>}</div>;
@@ -683,31 +687,41 @@ function Case({ p }) {
   }
   return <Screen h={<>{H}{head}</>} foot={f} bodyRef={body}><div key={st.step} className="stepin">{b}</div></Screen>;
 }
-function CaseResult({ c, H }) {
-  const n = c.note, co = c.companies.find((x) => x.id === n.company_id);
-  useEffect(() => { if (n.success) setTimeout(() => achieve(null, 'win'), 400); }, []);
-  if (n.success === null) {
-    return (
-      <Screen h={H} foot={<button className="btn shine" onClick={() => actions.timeSheet()}>시간 여행 하기</button>}>
-        <div className="pad center stg" style={{ paddingTop: 30 }}><Img n="p_sleep" className="bob" style={{ width: 170, margin: '0 auto' }} /><div className="h2 mt16">결과를 기다리는 중…</div>
-          <div className="sub mt8">{co.name} 주가가 <b style={{ color: n.prediction === 'up' ? '#FF5A5A' : '#4D8DFF' }}>{n.prediction === 'up' ? '오른다' : '내린다'}</b>고 추리했어요<br />결과는 <b>{md(n.result_on)}</b>에 나와요</div>
-          <div className="dkcard mt24"><Say img="p_det_mag" style={{ color: 'var(--g900)' }}>시계 버튼으로 하루를 넘겨봐!</Say></div></div>
-      </Screen>
-    );
-  }
+function NoteCard({ n, co }) {
   const pct = +n.result_pct, up = pct >= 0, to = Math.round(co.price * (1 + pct / 100));
   const pts = [co.price, co.price * (1 + pct * 0.15 / 100), co.price * (1 - pct * 0.1 / 100), co.price * (1 + pct * 0.5 / 100), co.price * (1 + pct * 0.4 / 100), to];
   const mn = Math.min(...pts), mx = Math.max(...pts), y = (v) => 110 - (v - mn) / (mx - mn || 1) * 90;
   const dd = pts.map((v, i) => `${i ? 'L' : 'M'}${i * 60} ${y(v).toFixed(1)}`).join(' ');
   return (
+    <div className="dkcard mt12 ncard" style={{ textAlign: 'left' }}>
+      <div className="row"><Img n={co.image} style={{ width: 40 }} /><b className="grow">{co.name}</b><span className={cx('nres', n.success ? 'ok' : 'no')}>{n.success ? '성공' : '빗나감'}</span></div>
+      <div className="between mt8"><div className={cx('ticker', up ? 'up' : 'down')}><Ico n={up ? 'up' : 'down'} size={22} /> <Count n={Math.abs(pct)} fmt={(v) => v.toFixed(1)} />%</div><span className="cap">{won(co.price)} <Ico n="arr" size={12} /> {won(to)}원</span></div>
+      <svg className="chart mt8" viewBox="-5 0 310 120" width="100%" height="100"><path className="ar" d={`${dd} L300 120 L0 120Z`} fill={up ? 'rgba(255,90,90,.15)' : 'rgba(77,141,255,.15)'} /><path className="ln" d={dd} fill="none" stroke={up ? '#FF5A5A' : '#4D8DFF'} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      <div className="nmine mt8"><span className="cap">나의 추리</span><b style={{ color: n.prediction === 'up' ? '#FF7A7A' : '#7FAEFF' }}><Ico n={n.prediction === 'up' ? 'up' : 'down'} size={13} /> {n.prediction === 'up' ? '오른다' : '내린다'}</b>{n.reason && <p>{n.reason}</p>}</div>
+    </div>);
+}
+function CaseResult({ c, H }) {
+  const ns = c.notes, coOf = (n) => c.companies.find((x) => x.id === n.company_id);
+  const win = ns.filter((n) => n.success).length, left = c.companies.length - ns.length;
+  useEffect(() => { if (win) setTimeout(() => achieve(null, 'win'), 400); }, []);
+  if (!c.closed) {
+    return (
+      <Screen h={H} foot={<button className="btn shine" onClick={() => actions.timeSheet()}>시간 여행 하기</button>}>
+        <div className="pad center stg" style={{ paddingTop: 24 }}><Img n="p_sleep" className="bob" style={{ width: 150, margin: '0 auto' }} /><div className="h2 mt16">결과를 기다리는 중…</div>
+          <div className="sub mt8">결과는 <b>{md(ns[0].result_on)}</b>에 나와요</div>
+          <div className="mt16" style={{ textAlign: 'left' }}>{ns.map((n) => { const co = coOf(n); return (
+            <div key={n.id} className="dkcard row mt8"><Img n={co.image} style={{ width: 44 }} /><div className="grow"><b>{co.name}</b><div className="cap">{n.reason}</div></div><span className={cx('pdc', n.prediction)}><Img n={n.prediction === 'up' ? 'i_up' : 'i_down'} />{n.prediction === 'up' ? '오른다' : '내린다'}</span></div>); })}</div>
+          {left > 0 && <button className="btn org mt16 morecase" style={{ width: '100%' }} onClick={() => go('case', { id: c.id, more: 1 })}>다른 회사도 추리하기<small>{left}곳 남았어요 · 결과 전까지</small></button>}
+          <div className="dkcard mt16"><Say img="p_det_mag" style={{ color: 'var(--g900)' }}>시계 버튼으로 하루를 넘기면 결과가 나와요!</Say></div></div>
+      </Screen>
+    );
+  }
+  return (
     <Screen h={H} foot={<button className="btn" onClick={() => go('k_stock', {}, 'tab')}>내 주식 보러 가기</button>}>
-      <div className="pad center stg"><Img n={n.success ? 'p_trophy' : 'p_sad'} className="pop" style={{ width: 130, margin: '10px auto 0' }} />
-        <div className="h2 mt8">{n.success ? '추리 성공!' : '아쉽게 빗나갔어'}</div>
-        <div className="dkcard mt16"><div className="row"><Img n={co.image} style={{ width: 40 }} /><b className="grow" style={{ textAlign: 'left' }}>{co.name}</b><span className="cap">{won(co.price)} <Ico n="arr" size={12} /> {won(to)}원</span></div>
-          <div className={cx('ticker mt8', up ? 'up' : 'down')}><Ico n={up ? 'up' : 'down'} size={22} /> <Count n={Math.abs(pct)} fmt={(v) => v.toFixed(1)} />%</div>
-          <svg className="chart mt8" viewBox="-5 0 310 120" width="100%" height="120"><path className="ar" d={`${dd} L300 120 L0 120Z`} fill={up ? 'rgba(255,90,90,.15)' : 'rgba(77,141,255,.15)'} /><path className="ln" d={dd} fill="none" stroke={up ? '#FF5A5A' : '#4D8DFF'} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
-        <div className="dkcard mt12" style={{ textAlign: 'left' }}><div className="cap">나의 추리</div><b className="mt4" style={{ display: 'block', fontSize: 17, color: n.prediction === 'up' ? '#FF7A7A' : '#7FAEFF' }}><Ico n={n.prediction === 'up' ? 'up' : 'down'} size={15} /> {n.prediction === 'up' ? '오른다' : '내린다'}</b>{n.reason && <div className="mt4" style={{ fontSize: 14.5, lineHeight: 1.6 }}>{n.reason}</div>}</div>
-        {c.lesson ? <div className="dkcard mt12 lesson" style={{ textAlign: 'left' }}><div className="cap"><Img n="o_notes" />탐정 노트 · 왜 이렇게 됐을까?</div><div className="mt8" style={{ fontSize: 15, lineHeight: 1.65 }}>{c.lesson}</div></div> : c.bonus_quiz && <div className="dkcard mt12" style={{ textAlign: 'left' }}><div className="cap">탐정 노트</div><div className="mt4" style={{ fontSize: 14, lineHeight: 1.6 }}>{up ? '사람들이 많이 찾는 물건을 만드는 회사는 주가가 오르기 쉬워요.' : '찾는 사람이 줄어들면 주가도 내려가기 쉬워요.'} 수요와 공급이 가격을 움직여요!</div></div>}
+      <div className="pad center stg"><Img n={win ? 'p_trophy' : 'p_sad'} className="pop" style={{ width: 130, margin: '10px auto 0' }} />
+        <div className="h2 mt8">{win === ns.length ? '추리 성공!' : win ? `${ns.length}곳 중 ${win}곳 성공!` : '아쉽게 빗나갔어'}</div>
+        {ns.map((n) => <NoteCard key={n.id} n={n} co={coOf(n)} />)}
+        {c.lesson ? <div className="dkcard mt12 lesson" style={{ textAlign: 'left' }}><div className="cap"><Img n="o_notes" />탐정 노트 · 왜 이렇게 됐을까?</div><div className="mt8" style={{ fontSize: 15, lineHeight: 1.65 }}>{c.lesson}</div></div> : null}
       </div>
     </Screen>
   );

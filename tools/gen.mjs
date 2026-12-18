@@ -58,6 +58,27 @@ const JOBS = {
   i_down: { refs: ["r_lvup.webp", "o_coinup.webp"], prompt: `A 3D icon of a bold chubby glossy sky-blue downward arrow, rounded edges, pointing straight down. ${ICON}`, ar: "1:1", cut: true },
   i_check: { refs: ["r_stamp.webp", "o_star.webp"], prompt: `A 3D icon of a chubby glossy round green badge with a bold white check mark in the middle. ${ICON}`, ar: "1:1", cut: true },
   i_letter: { refs: ["o_mail.webp", "r_heart.webp"], prompt: `A 3D icon of a cute pastel pink envelope letter sealed with a small puffy red heart sticker. ${ICON}`, ar: "1:1", cut: true },
+  // ── 핀구탐정 회사 로고 (사건당 4개) ──
+  c_lunchbox: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute bento lunch box with a golden fried pork cutlet, rice and veggies. ${ICON}`, ar: "1:1", cut: true },
+  c_candy: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute pile of colorful wrapped candies and a swirl lollipop. ${ICON}`, ar: "1:1", cut: true },
+  c_fan: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute small sky-blue electric desk fan with a soft breeze swirl. ${ICON}`, ar: "1:1", cut: true },
+  c_tshirt: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute bright mint short-sleeve summer t-shirt with a small sun print. ${ICON}`, ar: "1:1", cut: true },
+  c_gamecart: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of two cute colorful video game cartridges (game cards) stacked, no logos. ${ICON}`, ar: "1:1", cut: true },
+  c_claw: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute pink claw crane arcade machine with plush toys inside. ${ICON}`, ar: "1:1", cut: true },
+  c_suitcase: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute rolling travel suitcase, coral color, with travel stickers (no text). ${ICON}`, ar: "1:1", cut: true },
+  c_book: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute stack of three colorful books with a bookmark. ${ICON}`, ar: "1:1", cut: true },
+  c_water: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute water faucet tap with a sparkling clean water drop. ${ICON}`, ar: "1:1", cut: true },
+  c_slime: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute jar of glossy purple-pink slime toy oozing slightly. ${ICON}`, ar: "1:1", cut: true },
+  c_rice: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute sack of rice with a golden rice stalk and a small bowl of white rice. ${ICON}`, ar: "1:1", cut: true },
+  c_bread: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute fresh loaf of bread and a croissant. ${ICON}`, ar: "1:1", cut: true },
+  c_box: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute brown takeout paper bag and a burger box packaging (empty, no logo). ${ICON}`, ar: "1:1", cut: true },
+  c_pizza: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute pizza with a slice being pulled, stretchy cheese. ${ICON}`, ar: "1:1", cut: true },
+  c_lightstick: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute glowing idol concert light stick, pastel pink with a heart-shaped top. ${ICON}`, ar: "1:1", cut: true },
+  c_backpack: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute school backpack, sky-blue with yellow straps. ${ICON}`, ar: "1:1", cut: true },
+  c_safe: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute round bank vault safe with a gold coin peeking out. ${ICON}`, ar: "1:1", cut: true },
+  c_sofa: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute cozy small orange sofa with a cushion. ${ICON}`, ar: "1:1", cut: true },
+  c_fund: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute wicker basket holding several small items: a coin, a tiny house, a tiny factory, a leaf (diversified basket). ${ICON}`, ar: "1:1", cut: true },
+  c_skate: { refs: ["o_momfood.webp", "o_teddy.webp"], prompt: `A 3D icon of a cute pair of white ice skates with sky-blue laces on a small ice patch. ${ICON}`, ar: "1:1", cut: true },
 };
 
 async function gen(name, j) {

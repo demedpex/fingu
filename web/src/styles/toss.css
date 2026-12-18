@@ -940,3 +940,17 @@ img.wico{width:64px;height:64px;object-fit:contain;margin:0 auto 8px;display:blo
 .dex button{min-height:72px;padding:8px 2px 6px;border-radius:12px;gap:3px}
 .dex button img{width:32px;height:32px}
 .dex button b{font-size:11px}
+
+/* 핀구탐정: 한 사건 여러 회사 추리 */
+.cpick button{position:relative}
+.cpick button.dn{opacity:.45}
+.cpick .cdone{position:absolute;top:8px;right:8px;font-style:normal;font-size:11px;font-weight:800;background:#2FC27A;color:#fff;border-radius:99px;padding:3px 8px}
+.ncard .nres{font-size:12px;font-weight:800;border-radius:99px;padding:4px 10px}
+.ncard .nres.ok{background:rgba(255,208,42,.18);color:#FFD02A}
+.ncard .nres.no{background:rgba(255,255,255,.1);color:#AAB4D6}
+.ncard .ticker{margin:0}
+.ncard .nmine{background:rgba(255,255,255,.06);border-radius:12px;padding:10px 12px}
+.ncard .nmine b{display:block;font-size:15px;margin-top:2px}
+.ncard .nmine p{font-size:14px;line-height:1.55;margin-top:4px}
+.ncard .ticker{font-size:34px;white-space:nowrap;flex-shrink:0}
+.ncard .between{gap:10px;align-items:center}

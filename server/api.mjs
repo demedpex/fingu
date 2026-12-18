@@ -571,8 +571,9 @@ async function stockState(uid) {
     const cases = await qa(c, `SELECT s.id, s.seq, s.unlock_level, s.title, s.news, s.clues, s.bonus_quiz, s.lesson,
         (SELECT json_agg(json_build_object('id', co.id, 'name', co.name, 'image', co.image, 'price', co.base_price, 'info', co.info) ORDER BY co.id)
           FROM case_companies cc JOIN companies co ON co.id = cc.company_id WHERE cc.case_id = s.id) AS companies,
-        row_to_json(n) AS note
-      FROM stock_cases s LEFT JOIN detective_notes n ON n.case_id = s.id AND n.user_id = $1 ORDER BY s.seq`, [me.id]);
+        (SELECT json_agg(row_to_json(n) ORDER BY n.submitted_on, n.id) FROM detective_notes n WHERE n.case_id = s.id AND n.user_id = $1) AS notes
+      FROM stock_cases s ORDER BY s.seq`, [me.id]);
+    for (const x of cases) { x.notes ||= []; x.note = x.notes[0] || null; x.closed = x.notes.some((n) => n.success !== null); }
     const holdings = [];
     for (const h of await qa(c, `SELECT h.qty, h.avg_price, co.* FROM stock_holdings h JOIN companies co ON co.id = h.company_id WHERE h.user_id = $1 AND h.qty > 0`, [me.id])) {
       holdings.push({ companyId: h.id, name: h.name, image: h.image, qty: h.qty, avgPrice: h.avg_price, price: await priceOf(c, me.id, h) });
@@ -595,7 +596,9 @@ async function stockSubmit(uid, b) {
     if (!co) bad('사건과 관련 없는 회사예요');
     const qty = int(b.qty, 1, 50, '수량');
     const prediction = b.prediction === 'down' ? 'down' : 'up';
-    if (await q1(c, 'SELECT 1 FROM detective_notes WHERE user_id = $1 AND case_id = $2', [me.id, caseId])) bad('이미 해결한 사건이에요');
+    const prev = await qa(c, 'SELECT company_id, success FROM detective_notes WHERE user_id = $1 AND case_id = $2', [me.id, caseId]);
+    if (prev.some((n) => n.success !== null)) bad('결과가 나온 사건이에요. 다른 사건을 풀어 봐요');
+    if (prev.some((n) => n.company_id === co.id)) bad('이미 이 회사로 추리했어요');
     const cost = co.base_price * qty;
     const bal = await mockMove(c, me.id, -cost);
     const h = await q1(c, 'SELECT qty, avg_price FROM stock_holdings WHERE user_id = $1 AND company_id = $2', [me.id, co.id]);
@@ -606,7 +609,7 @@ async function stockSubmit(uid, b) {
     const clues = (Array.isArray(b.clues) ? b.clues : []).map((x) => str(x, 20)).slice(0, 10);
     await c.query(`INSERT INTO detective_notes (user_id, case_id, company_id, prediction, reason, clues_used, progress, submitted_on, result_on)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [me.id, caseId, co.id, prediction, str(b.reason, 200) || null, clues, { quiz: b.quizScore ?? null }, me.game_date, addDays(me.game_date, 1)]);
-    const exp = await addExp(c, me, 40, 'stock', me.game_date);
+    const exp = await addExp(c, me, prev.length ? 10 : 40, 'stock', me.game_date);
     await mission(c, me.family_id, 'stock');
     return { balance: bal, exp, resultOn: addDays(me.game_date, 1) };
   });
@@ -802,8 +805,9 @@ async function timeTravel(uid, b) {
       const success = pct === 0 ? false : (pct > 0) === (n.prediction === 'up');
       await c.query('UPDATE detective_notes SET result_pct = $2, success = $3 WHERE id = $1', [n.id, pct, success]);
       const kid = await q1(c, 'SELECT * FROM users WHERE id = $1', [n.user_id]);
-      if (success) await addExp(c, kid, 50, 'stock', to);
-      await notify(c, n.user_id, 'stock_result', `사건 결과 발표! ${n.co_name} ${pct > 0 ? '+' : ''}${pct}%`, success ? '추리 성공! 경험치 50 획득' : '이번엔 아쉬웠어. 탐정노트를 확인해봐', 'stock', to);
+      const again = success && await q1(c, 'SELECT 1 FROM detective_notes WHERE user_id = $1 AND case_id = $2 AND success AND id <> $3', [n.user_id, n.case_id, n.id]);
+      if (success) await addExp(c, kid, again ? 20 : 50, 'stock', to);
+      await notify(c, n.user_id, 'stock_result', `사건 결과 발표! ${n.co_name} ${pct > 0 ? '+' : ''}${pct}%`, success ? `추리 성공! 경험치 ${again ? 20 : 50} 획득` : '이번엔 아쉬웠어. 탐정노트를 확인해봐', 'stock', to);
       events.push({ type: 'stock', date: to, text: `${n.co_name} 주가 ${pct > 0 ? '+' : ''}${pct}% — ${n.nickname} 추리 ${success ? '성공' : '실패'}`, icon: 'o_chart' });
     }
     await c.query('UPDATE families SET game_date = $2 WHERE id = $1', [me.family_id, to]);

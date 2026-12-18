@@ -338,7 +338,7 @@ CREATE TABLE IF NOT EXISTS detective_notes (       -- 탐정노트 + 결과
   result_on   date,                               -- submitted_on + 1 (⏱ 하루 넘기기 후 공개)
   result_pct  numeric(5, 1),
   success     boolean,
-  UNIQUE (user_id, case_id)
+  CONSTRAINT detective_notes_user_case_co_key UNIQUE (user_id, case_id, company_id) -- 한 사건에서 여러 회사를 추리할 수 있어요
 );
 
 -- ============================================================
@@ -607,3 +607,6 @@ CREATE TABLE IF NOT EXISTS quiz_bank (
 -- 핀구탐정 사건: 레벨 해금 · 결과 해설 (내용은 db/cases.mjs)
 ALTER TABLE stock_cases ADD COLUMN IF NOT EXISTS unlock_level smallint NOT NULL DEFAULT 1;
 ALTER TABLE stock_cases ADD COLUMN IF NOT EXISTS lesson text;
+
+ALTER TABLE detective_notes DROP CONSTRAINT IF EXISTS detective_notes_user_id_case_id_key;
+DO $$ BEGIN ALTER TABLE detective_notes ADD CONSTRAINT detective_notes_user_case_co_key UNIQUE (user_id, case_id, company_id); EXCEPTION WHEN duplicate_table OR duplicate_object THEN NULL; END $$;
