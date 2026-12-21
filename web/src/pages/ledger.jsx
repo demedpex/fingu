@@ -165,7 +165,7 @@ function DateRow({ days, f, set }) {
 
 /* ── 기록 한 줄 · 자세히 ── */
 const signOf = (e) => (e.kind === 'income' ? '+' : e.kind === 'spend' ? '-' : '');
-function EntryRow({ e, onTap }) {
+export function EntryRow({ e, onTap }) {
   return (
     <div className="lg-it tap" onClick={onTap}>
       <div className={cx('ico', e.kind)}><Img n={e.icon || CAT_IMG[e.category] || KIND[e.kind][1]} /></div>
@@ -178,7 +178,7 @@ function EntryRow({ e, onTap }) {
   );
 }
 const RE_EMO = ['👍', '❤️', '👏', '🤔', '😮'];
-const entrySheet = (e, kidMe) => sheet(({ close }) => {
+export const entrySheet = (e, kidMe) => sheet(({ close }) => {
   const [emo, setEmo] = useState(e.emoji);
   const del = run(async () => { if (!(await confirmBox('이 기록을 지울까요?', e.goal_id && e.kind === 'save' ? '모으기 저금통에서도 빠져요' : '지운 기록은 되돌릴 수 없어요', '지우기', 'p_think'))) return; await api(`/ledger/${e.id}/delete`, {}); close(); toast('지웠어요', 'o_notes'); refresh(); });
   const react = (x, ev) => run(async () => { const pt = rel(ev.currentTarget); await api(`/ledger/${e.id}/react`, { emoji: x }); setEmo(x); x === '❤️' ? hearts(pt, 5) : sparks(pt.x, pt.y, 8); setTimeout(refresh, 400); })();
@@ -210,9 +210,9 @@ export function GiveCards({ gives }) {
   return gives.map((g) => (
     <div key={g.id} className="gv mt12">
       <i className="gv-o o1" /><i className="gv-o o2" /><Img n="r_sparkle" className="gv-sp" />
-      <div className="gv-top"><span className="gv-tag">{g.source}</span><span className="gv-from">{g.from_name}{pp(g.from_name, '이', '가')} 줬어요</span></div>
-      <div className="gv-mid"><div className="gv-amt"><b>{won(g.amount)}</b>원</div><Img n="o_moneybag" className="gv-img bob" /></div>
-      {g.memo && <div className="gv-memo">“{g.memo}”</div>}
+      <div className="gv-head"><div className="grow"><div className="gv-top"><span className="gv-tag">{g.source}</span><span className="gv-from">{g.from_name}{pp(g.from_name, '이', '가')} 줬어요</span></div>
+        <div className="gv-amt"><b>{won(g.amount)}</b>원</div></div><Img n="o_moneybag" className="gv-img bob" /></div>
+      {g.memo && <div className="gv-memo"><em>{g.from_name}의 한마디</em><p>{g.memo}</p></div>}
       <div className="gv-btns"><button className="btn shine" onClick={() => go('ledger_new', { kind: 'income', give: g })}>받았어! 적기</button><button className="btn white" onClick={() => nope(g)}>아직이야</button></div>
     </div>));
 }
@@ -284,8 +284,8 @@ function KLedger({ p }) {
     <Screen h={<TopBar title="기입장" />} foot={sub === 'ledger' ? <button className="btn big shine" onClick={() => newEntry()}><Ico n="plus" size={18} /> 기입장 적기</button> : null}>
       <div className="pad"><div className="tabs2 lg-sub">{[['ledger', '용돈기입장'], ['moa', '모으기']].map(([k, l]) => <button key={k} className={sub === k ? 'on' : ''} onClick={() => { haptic(5); setSub(k); }}>{l}</button>)}</div></div>
       {sub === 'ledger' ? <div className="pad stg" key="l">
-        <div className="g2 mt4"><button className="tap row lg-tile a" onClick={() => go('requests')}><Img n="o_mail" /><div><b>용돈 부탁하기</b><span>필요한 돈 말하기</span></div></button>
-          <button className="tap row lg-tile b" onClick={() => go('diary')}><Img n="o_diary" /><div><b>주간 일기</b><span>한 주 돌아보기</span></div></button></div>
+        <div className="lg-qa"><button className="tap lg-q a" onClick={() => go('requests')}><Img n="o_mail" /><span>돈이 더 필요해?</span><b>용돈 부탁하기</b><i>›</i></button>
+          <button className="tap lg-q b" onClick={() => go('diary')}><Img n="o_diary" /><span>한 주 돌아보기</span><b>주간 일기</b><i>›</i></button></div>
         <LedgerBody />
       </div> : <MoaBody key="m" />}
     </Screen>

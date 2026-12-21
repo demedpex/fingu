@@ -9,7 +9,7 @@ import { gotExp } from '../lib/game';
 import { MoreMenu, MOODS, needParent } from './shared';
 import { cardOf, CardCover, CheerCard } from '../lib/cheer';
 import { RankMini } from './rank';
-import { GiveCards, newEntry, MoneyFlow } from './ledger';
+import { GiveCards, newEntry, MoneyFlow, EntryRow, entrySheet } from './ledger';
 
 const MISSIONS_KID = [['ledger', '용돈기입장에 첫 기록 남기기', 'ledger'], ['quiz', '금융 퀴즈 1개 풀기', 'k_quiz'], ['goal', '모으기 목표 만들기', 'moa'], ['contract', '용돈 계약서 쓰기', 'contract'], ['stock', '핀구탐정 사건 해결하기', 'k_stock'], ['time', '시간 여행 해보기', null], ['diary', '주간 일기 쓰기', 'diary'], ['streak7', '7일 연속 기입장 적기', 'ledger']];
 export const QCOLORS = ['#348BFF', '#FF7A5A', '#BA67EC', '#52C17F', '#FFB020', '#F25555', '#2EB8B8', '#FF6FCF'];
@@ -157,12 +157,15 @@ function DiaryBanner({ dy, gd }) {
 }
 /* 홈: 오늘의 기입장 */
 function LedgerCard({ me, lg }) {
-  const today = lg.entries.filter((e) => e.date === lg.gameDate).length;
+  const tdy = lg.entries.filter((e) => e.date === lg.gameDate), today = tdy.length;
+  const [open, setOpen] = useState(false);
   return (
     <div className="card lg-home mt12">
       <div className="row" style={{ gap: 12 }}><Img n="o_notes" className="bob" style={{ width: 54 }} /><div className="grow"><div className="cap">{me.user.nickname}의 용돈기입장</div><b className="h3">{today ? `오늘 ${today}개 적었어요` : '오늘은 아직 안 적었어'}</b></div>
         {lg.streak > 0 && <span className="chip ye"><Img n="r_fire" className="ici" />{lg.streak}일</span>}</div>
-      <div className="cap mt12" style={{ fontWeight: 800 }}>이번 주 내 돈</div>
+      {today > 0 && <><button className={cx('lg-fold mt12', open && 'on')} onClick={() => { haptic(5); setOpen(!open); }}>{open ? '오늘 기록 접기' : `오늘 적은 ${today}개 펼쳐 보기`}<Ico n="chev" size={16} /></button>
+        {open && <div className="lg-foldl">{tdy.map((e) => <EntryRow key={e.id} e={e} onTap={() => entrySheet(e, true)} />)}</div>}</>}
+      <div className="cap mt16" style={{ fontWeight: 800 }}>이번 주 내 돈</div>
       <div className="mt8"><MoneyFlow s={lg.sum} left={lg.left} home /></div>
       <div className="btns mt16"><button className="btn gray" onClick={() => go('requests')}>용돈 부탁</button><button className="btn shine" onClick={() => newEntry()}>기입장 적기</button></div>
     </div>
@@ -307,8 +310,7 @@ function MockAct({ s }) {
   if (s.balance < s.refillUnder) return <><div className="mockn mt12">모의투자금이 거의 없어요. 투자 일기를 쓰면 보호자에게 다시 채워달라고 할 수 있어요.</div><button className="btn sm org mt12" style={{ width: '100%' }} onClick={askRefill}>투자 일기 쓰고 채워달라고 하기</button></>;
   return (
     <div className="mocksep mt12">
-      <span className="ms-ic"><Img n="o_chart" /><i>≠</i><Img n="o_bag" /></span>
-      <span className="ms-t">연습용 돈이라 사고팔아도 <b>내 용돈은 그대로</b>예요</span>
+      <span className="ms-t">모의투자금은 <b>진짜 돈이 아닌 가상 돈</b>이에요</span>
     </div>
   );
 }
@@ -513,7 +515,7 @@ function Case({ p }) {
         <div className="dkcard mt12"><div className="qty"><button onClick={() => set({ qty: Math.max(1, st.qty - 1) })}><Ico n="minus" size={22} /></button><span key={st.qty} className="bump">{st.qty}주</span><button onClick={() => set({ qty: Math.min(50, st.qty + 1) })}><Ico n="plus" size={22} /></button></div>
           <div className="qpick mt12">{[1, 3, 5, 10].map((q) => <button key={q} className={st.qty === q ? 'sel' : ''} onClick={() => set({ qty: q })}>{q}주</button>)}</div>
           <div className="qsum mt12"><div><span>내야 할 돈</span><b>{won(cost)}원</b></div><div><span>내 모의투자금</span><b>{won(s.balance)}원</b></div><div><span>사고 나면 남는 돈</span><b className={over ? 'bad' : ''}>{over ? '부족해요' : won(left) + '원'}</b></div></div></div>
-        <div className="mockn mt12">{over ? (s.balance < s.refillUnder ? '모의투자금이 거의 없어요. 투자 일기를 쓰면 다시 채워달라고 할 수 있어요.' : '모의투자금이 모자라요. 수량을 줄여봐!') : '모의투자금은 연습용 가짜 돈이라 진짜 돈과는 상관없어요.'}</div>
+        <div className="mockn mt12">{over ? (s.balance < s.refillUnder ? '모의투자금이 거의 없어요. 투자 일기를 쓰면 다시 채워달라고 할 수 있어요.' : '모의투자금이 모자라요. 수량을 줄여봐!') : '모의투자금은 진짜 돈이 아닌 가상 돈이에요'}</div>
         {over && s.balance < s.refillUnder && !s.pending && <button className="btn sm org mt12" style={{ width: '100%' }} onClick={() => askRefill().then(() => go('k_stock'))}>투자 일기 쓰고 채워달라고 하기</button>}</div>;
       f = <Foot><button className="btn" disabled={over} onClick={next}>다음</button></Foot>;
     } else if (st.step === 5) {

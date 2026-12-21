@@ -569,3 +569,28 @@
 .rq-h>span{background:#E3EEFF!important;color:#2A6FDB!important}
 /* 제목 줄바꿈을 고르게 */
 .h1,.h2,.h3,.misnext .grow>div,.dyb b,.rq-rs,.rq-hero-top b,.say-t,.lg-hero-top em,.gv-from{text-wrap:balance}
+/* 받았어 배너: 글자/그림 균형 + 한마디 말풍선 */
+.gv-head{position:relative;display:flex;align-items:center;gap:8px}
+.gv-head .grow{min-width:0}
+.gv-head .gv-amt{margin-top:6px}
+.gv-head .gv-img{width:96px;height:96px;margin:-6px -6px -6px 0;flex:none}
+.gv-sp{right:96px;top:12px}
+.gv-memo{position:relative;margin-top:12px;padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.8);box-shadow:0 4px 12px rgba(160,90,0,.12)}
+.gv-memo:before{content:"";position:absolute;left:22px;top:-7px;border:7px solid transparent;border-bottom-color:rgba(255,255,255,.8);border-top:0}
+.gv-memo em{display:block;font-style:normal;font-size:11.5px;font-weight:800;color:#B86A00}
+.gv-memo p{margin-top:2px;font-size:14.5px;font-weight:700;line-height:1.45;color:#4A3000;word-break:keep-all;text-wrap:pretty}
+.gv-head .gv-img{width:88px;height:88px;margin:-8px -4px 0 0}
+/* 기입장 바로가기 2개 */
+.lg-qa{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.lg-q{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:104px;padding:14px 14px 12px;border-radius:22px;color:#fff}
+.lg-q.a{background:linear-gradient(145deg,#FFB547,#FF8A3D);box-shadow:0 10px 22px -10px rgba(255,138,61,.7)}
+.lg-q.b{background:linear-gradient(145deg,#A98BFF,#8A63F5);box-shadow:0 10px 22px -10px rgba(138,99,245,.7)}
+.lg-q img{position:absolute;right:-6px;top:-4px;width:64px;opacity:.95;filter:drop-shadow(0 4px 6px rgba(0,0,0,.15))}
+.lg-q span{position:relative;font-size:12px;font-weight:700;opacity:.9}
+.lg-q b{position:relative;margin-top:auto;font-size:16.5px;font-weight:900;letter-spacing:-.3px}
+.lg-q i{position:absolute;right:12px;bottom:10px;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.25);font-style:normal;font-size:18px;line-height:22px;text-align:center}
+.lg-fold{width:100%;display:flex;align-items:center;justify-content:center;gap:4px;height:40px;border-radius:12px;background:var(--g100);font-size:13.5px;font-weight:800;color:var(--g700)}
+.lg-fold svg{transform:rotate(90deg);transition:transform .2s}
+.lg-fold.on svg{transform:rotate(-90deg)}
+.lg-foldl{margin-top:6px;padding:0 4px;animation:inF .25s ease both}
+.lg-q img{right:8px;top:8px;width:52px}

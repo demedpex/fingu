@@ -63,7 +63,7 @@ function PHome() {
           {!rq && <button className="btn sm org" onClick={mockCharge}>{first ? '허락하기' : '채워주기'}</button>}</div>
           {rq && rq.kind === 'start' && <div className="mreq mt12"><b>{k.nickname}{pp(k.nickname, '이', '가')} 주식 탐정을 해보고 싶대요</b><p>허락하고 모의투자금을 주면 시작할 수 있어요.</p><button className="btn sm org mt8" style={{ width: '100%' }} onClick={mockCharge}>허락하고 투자금 주기</button></div>}
           {rq && rq.kind === 'refill' && <div className="mreq mt12"><b>{k.nickname}의 투자 일기</b><p>{rq.feeling}</p><div className="nx"><span>다음엔</span>{rq.plan}</div><div className="cap mt8">요청 금액 {won(rq.amount)}원</div><button className="btn sm org mt8" style={{ width: '100%' }} onClick={mockCharge}>읽고 채워주기</button></div>}
-          <div className="cap mt8">주식 연습용 가짜 돈이에요. 실제 돈과는 상관없어요.</div></div>
+          <div className="cap mt8">주식 공부용 가상 돈이에요</div></div>
         <div className="card mt12 row"><div className="grow"><div className="cap">용돈 약속</div><b style={{ fontSize: 16 }}>{ct?.status === 'signed' ? '약속한 날마다 알려드려요' : '용돈 계약서로 약속해요'}</b></div>
           <button className={cx('chip', ct?.status === 'signed' ? 'bl' : 'ye', ct?.status === 'proposed' && 'wig')} onClick={() => go('contract')}>{ct ? (ct.status === 'signed' ? `${CYC[ct.cycle]} ${won(ct.amount)}원 계약 중` : ct.status === 'proposed' ? '아이 제안 도착!' : '서명 대기') : '계약서 쓰기'}</button></div>
         {req.map((g) => <div key={g.id} className="noti mt12 tap" onClick={() => go('p_ledger', { sub: 'moa' }, 'tab')}><span className="nn"><Img n={g.icon || 'o_piggy'} /></span><div className="grow"><b>'{g.name}' 모으기 승인 요청</b><div className="cap">목표 {won(g.target)}원<i className="sep" />보태줘 {won(g.pending_change?.helpRequest || 0)}원</div></div><Chev /></div>)}
