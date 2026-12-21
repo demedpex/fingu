@@ -240,7 +240,7 @@ export function LedgerBody({ kidId }) {
       <div className="card lg-sum mt8">
         <div className="g3">
           <div><span>들어온 돈</span><b className="blue">+{won(s.income)}</b></div>
-          <div><span>쓴 돈</span><b className="org">-{won(s.spend + s.goal_spend)}</b></div>
+          <div><span>쓴 돈</span><b className="org">{s.spend + s.goal_spend ? '-' : ''}{won(s.spend + s.goal_spend)}</b></div>
           <div><span>모은 돈</span><b className="grn">{won(s.save)}</b></div>
         </div>
         <div className="lg-left"><div><span>{N} 남은 돈</span><small>적은 기록으로 계산했어요</small></div><b>{won(d.left)}원</b></div>

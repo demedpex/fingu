@@ -354,6 +354,7 @@ async function saveToGoal(c, me, g, amount, gd) {
   const done = await checkGoal(c, ng, gd);
   return { goal: { ...ng, status: done ? 'success' : ng.status }, amt, done };
 }
+const LEDGER_EXP_DAY = 25;
 async function ledgerCreate(uid, b) {
   return tx(async (c) => {
     const me = await ctx(c, uid); needRole(me, 'kid');
@@ -393,8 +394,10 @@ async function ledgerCreate(uid, b) {
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
     [me.id, kind, category, item, icon, amount, kind === 'spend' ? (b.needWant === 'need' ? 'need' : 'want') : null,
       kind === 'income' ? str(b.source, 20) || null : null, mood, str(b.memo, 60) || null, tags, photo?.id || null, goal?.id || null, give?.id || null, date]);
-    const first = (await q1(c, 'SELECT count(*)::int n FROM ledger_entries WHERE kid_id = $1 AND entry_date = $2', [me.id, date])).n === 1;
-    const exp = await addExp(c, me, first ? 10 : 3, 'ledger', gd); // 하루 첫 기록에 경험치를 더 줘요 (금액과 상관없이)
+    // 오늘 첫 기록에 경험치를 더 줘요 (금액과 상관없이). 지난 날짜 몰아 적기·반복 적기로 쌓지 못하게 하루 25까지만
+    const first = date === gd && (await q1(c, 'SELECT count(*)::int n FROM ledger_entries WHERE kid_id = $1 AND entry_date = $2', [me.id, date])).n === 1;
+    const today = (await q1(c, `SELECT COALESCE(sum(amount), 0)::int n FROM exp_events WHERE user_id = $1 AND source = 'ledger' AND game_date = $2`, [me.id, gd])).n;
+    const exp = await addExp(c, me, Math.max(0, Math.min(first ? 10 : 3, LEDGER_EXP_DAY - today)), 'ledger', gd);
     await rankPt(c, me, 'ledger');
     await mission(c, me.family_id, 'ledger');
     const verb = { spend: '썼어요', income: '받았어요', save: '모았어요' }[kind];
@@ -407,7 +410,15 @@ async function ledgerDelete(uid, _b, id) {
     const me = await ctx(c, uid); needRole(me, 'kid');
     const e = await q1(c, 'SELECT * FROM ledger_entries WHERE id = $1 AND kid_id = $2 FOR UPDATE', [id, me.id]);
     if (!e) bad('없는 기록이에요');
-    if (e.goal_id && e.kind === 'save') await c.query(`UPDATE goals SET saved = GREATEST(saved - $2, 0) WHERE id = $1 AND status = 'active'`, [e.goal_id, e.amount]);
+    if (e.goal_id) {
+      // 끝난 모으기(성공·구매·그만둠)에 들어간 기록은 지우면 모은 금액과 기입장이 어긋나요
+      const g = await q1(c, 'SELECT status FROM goals WHERE id = $1 FOR UPDATE', [e.goal_id]);
+      if (g && (e.from_goal || g.status !== 'active')) bad('끝난 모으기 기록은 지울 수 없어요');
+      if (g && e.kind === 'save') {
+        await c.query(`UPDATE goals SET saved = GREATEST(saved - $2, 0) WHERE id = $1`, [e.goal_id, e.amount]);
+        await c.query(`DELETE FROM goal_deposits WHERE id = (SELECT id FROM goal_deposits WHERE goal_id = $1 AND user_id = $2 AND kind = 'own' AND amount = $3 ORDER BY created_at DESC LIMIT 1)`, [e.goal_id, me.id, e.amount]);
+      }
+    }
     if (e.give_id) {
       const g = await q1(c, 'UPDATE allowance_gives SET recorded_at = NULL WHERE id = $1 RETURNING request_id', [e.give_id]);
       if (g?.request_id) await c.query(`UPDATE allowance_requests SET status = CASE WHEN answer_amount IS NULL THEN 'approved' ELSE 'adjusted' END::areq_status WHERE id = $1 AND status = 'received'`, [g.request_id]);
@@ -725,7 +736,7 @@ async function cheerRead(uid, _b, id) {
 async function goalAbandon(uid, _b, id) {
   return tx(async (c) => {
     const me = await ctx(c, uid); needRole(me, 'kid');
-    const g = await lockGoal(c, me, id); if (!['active', 'requested'].includes(g.status)) bad('그만둘 수 없는 상태예요');
+    const g = await lockGoal(c, me, id); if (g.kid_id !== me.id) bad('내 모으기가 아니에요'); if (!['active', 'requested'].includes(g.status)) bad('그만둘 수 없는 상태예요');
     await c.query(`UPDATE goals SET status='abandoned' WHERE id=$1`, [g.id]);
     return { ok: true, saved: g.saved };
   });
@@ -733,7 +744,7 @@ async function goalAbandon(uid, _b, id) {
 async function goalBuy(uid, _b, id) {
   return tx(async (c) => {
     const me = await ctx(c, uid); needRole(me, 'kid');
-    const g = await lockGoal(c, me, id); if (g.status !== 'success') bad('성공한 모으기만 살 수 있어요');
+    const g = await lockGoal(c, me, id); if (g.kid_id !== me.id) bad('내 모으기가 아니에요'); if (g.status !== 'success') bad('성공한 모으기만 살 수 있어요');
     await c.query(`UPDATE goals SET status='purchased' WHERE id=$1`, [g.id]);
     // 모은 돈으로 산 것 → 기입장 '썼어요'에 따로 표시 (주간 소비 합계에는 안 넣어요)
     await c.query(`INSERT INTO ledger_entries (kid_id, kind, category, item, icon, amount, need_want, goal_id, from_goal, entry_date) VALUES ($1,'spend',$2,$3,$4,$5,'want',$6,true,$7)`,
@@ -746,6 +757,7 @@ async function goalReflect(uid, b, id) {
   return tx(async (c) => {
     const me = await ctx(c, uid);
     const g = await lockGoal(c, me, id);
+    if (me.role === 'kid' && g.kid_id !== me.id) bad('내 모으기가 아니에요');
     if (!['success', 'fail', 'purchased'].includes(g.status)) bad('끝난 모으기만 돌아볼 수 있어요');
     const mood = ['happy', 'worried', 'proud', 'meh'].includes(b.mood) ? b.mood : 'happy';
     const r = await c.query(`INSERT INTO reflections (goal_id, user_id, mood, answers) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`, [g.id, me.id, mood, b.answers || {}]);

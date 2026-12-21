@@ -145,7 +145,7 @@ function LedgerCard({ me, lg }) {
     <div className="card lg-home">
       <div className="row" style={{ gap: 12 }}><Img n="o_notes" className="bob" style={{ width: 54 }} /><div className="grow"><div className="cap">{me.user.nickname}의 용돈기입장</div><b className="h3">{today ? `오늘 ${today}개 적었어요` : '오늘은 아직 안 적었어요'}</b></div>
         {lg.streak > 0 && <span className="chip ye"><Img n="r_fire" className="ici" />{lg.streak}일</span>}</div>
-      <div className="lg-hsum mt12"><div><span>이번 주 받은 돈</span><b className="blue">+{won(lg.sum.income)}</b></div><div><span>이번 주 쓴 돈</span><b className="org">-{won(lg.sum.spend + lg.sum.goal_spend)}</b></div><div><span>남은 돈</span><b>{won(lg.left)}</b></div></div>
+      <div className="lg-hsum mt12"><div><span>이번 주 받은 돈</span><b className="blue">+{won(lg.sum.income)}</b></div><div><span>이번 주 쓴 돈</span><b className="org">{lg.sum.spend + lg.sum.goal_spend ? '-' : ''}{won(lg.sum.spend + lg.sum.goal_spend)}</b></div><div><span>남은 돈</span><b>{won(lg.left)}</b></div></div>
       <div className="btns mt12"><button className="btn gray" onClick={() => go('requests')}>필요해요 카드</button><button className="btn shine" onClick={() => newEntry()}>기입장 적기</button></div>
     </div>
   );
