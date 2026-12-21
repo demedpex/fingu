@@ -165,12 +165,12 @@ function DateRow({ days, f, set }) {
 
 /* ── 기록 한 줄 · 자세히 ── */
 const signOf = (e) => (e.kind === 'income' ? '+' : e.kind === 'spend' ? '-' : '');
-export function EntryRow({ e, onTap }) {
+export function EntryRow({ e, onTap, date }) {
   return (
     <div className="lg-it tap" onClick={onTap}>
       <div className={cx('ico', e.kind)}><Img n={e.icon || CAT_IMG[e.category] || KIND[e.kind][1]} /></div>
       <div className="grow" style={{ minWidth: 0 }}><b>{e.item}</b>
-        <div className="cap">{e.kind === 'spend' ? (e.from_goal ? '모은 돈으로 샀어요' : e.need_want === 'need' ? '필요했어' : '갖고 싶었어') : e.kind === 'income' ? (e.source || '받았어요') : '모았어요'}{e.memo && <><i className="sep" />{e.memo}</>}</div></div>
+        <div className="cap">{date && <>{md(e.date)}<i className="sep" /></>}{e.kind === 'spend' ? (e.from_goal ? '모은 돈으로 샀어요' : e.need_want === 'need' ? '필요했어' : '갖고 싶었어') : e.kind === 'income' ? (e.source || '받았어요') : '모았어요'}{e.memo && <><i className="sep" />{e.memo}</>}</div></div>
       {e.photo_id && <span className="lg-pic"><Ico n="camera" size={18} /></span>}
       {e.mood && <Img n={moodImg(e.mood)} className="lg-md" />}
       <div className={cx('amt', e.kind)}>{signOf(e)}{won(e.amount)}{e.emoji && <em>{e.emoji}</em>}</div>
@@ -232,27 +232,35 @@ export function MoneyFlow({ s, left, home }) {
 }
 
 /* ── 기입장 보기 (아이/보호자 공용) ── */
-const LV = { range: 'week', date: null };
+const LV = { range: 'week', date: null, kind: 'all', sort: '최신순' };
+const LFLT = [['all', '전체'], ['spend', '쓴 돈'], ['income', '받은 돈'], ['save', '모은 돈']];
+const LS = ['최신순', '오래된순', '금액 큰 순'];
 const CC = ['#348BFF', '#FF7A5A', '#BA67EC', '#52C17F', '#FFC21A', '#FFA6FF', '#2EB8B8', '#9AA5B1'];
 export function LedgerBody({ kidId }) {
   const me = useMe(), kidMe = isKid(me);
   const [range, setRange] = useState(LV.range);
   const [date, setDate] = useState(LV.date);
-  useEffect(() => { Object.assign(LV, { range, date }); }, [range, date]);
+  const [kind, setKind] = useState(LV.kind);
+  const [sort, setSort] = useState(LV.sort);
+  useEffect(() => { Object.assign(LV, { range, date, kind, sort }); }, [range, date, kind, sort]);
   const [d] = useData(() => api(`/ledger?range=${range}${date ? '&date=' + date : ''}${kidMe ? '' : '&kid=' + kidId}`), [range, date, kidId]);
   if (!d || !me) return <Skel />;
   const gd = d.gameDate, s = d.sum;
   const move = (n) => { haptic(5); setDate(range === 'week' ? addDays(d.from, n * 7) : n < 0 ? addDays(d.from, -1).slice(0, 8) + '01' : addDays(d.to, 1)); };
   const label = range === 'week' ? `${md(d.from)} ~ ${md(d.to)}` : `${+d.from.slice(5, 7)}월`;
   const cats = d.cats.map((c, i) => ({ ...c, c: CC[i % CC.length] })), spend = s.spend;
-  const byDay = [];
-  d.entries.forEach((e) => { const last = byDay[byDay.length - 1]; if (last && last.d === e.date) last.items.push(e); else byDay.push({ d: e.date, items: [e] }); });
+  const byDay = [], cnt = (k) => (k === 'all' ? d.entries.length : d.entries.filter((e) => e.kind === k).length);
+  let list = kind === 'all' ? d.entries : d.entries.filter((e) => e.kind === kind);
+  if (sort === '오래된순') list = [...list].reverse();
+  const flat = sort === '금액 큰 순' ? [...list].sort((a, b) => b.amount - a.amount) : null;
+  list.forEach((e) => { const last = byDay[byDay.length - 1]; if (last && last.d === e.date) last.items.push(e); else byDay.push({ d: e.date, items: [e] }); });
   const sp = d.entries.filter((e) => e.kind === 'spend'), nSpend = sp.length, spent = s.spend + s.goal_spend;
   const need = sp.filter((e) => !e.from_goal && e.need_want === 'need').reduce((t, e) => t + e.amount, 0);
   const want = sp.filter((e) => !e.from_goal && e.need_want !== 'need').reduce((t, e) => t + e.amount, 0);
   return (
     <>
       {kidMe && <GiveCards gives={d.gives} />}
+      <div className="lg-sec"><b>{kidMe ? '내 기입장' : `${d.kid.nickname}의 기입장`}</b><span>주간 · 월간으로 돌아봐요</span></div>
       <div className="seg mt12">{[['week', '주간'], ['month', '월간']].map(([k, l]) => <button key={k} className={range === k ? 'on' : ''} onClick={() => { haptic(5); setRange(k); setDate(null); }}>{l}</button>)}</div>
       <div className="lg-nav mt12"><button onClick={() => move(-1)} aria-label="이전"><Ico n="back" size={20} /></button><b>{label}</b><button disabled={d.to >= gd} onClick={() => move(1)} aria-label="다음"><Ico n="chev" size={20} /></button></div>
       <div className="lg-hero mt8">
@@ -265,11 +273,14 @@ export function LedgerBody({ kidId }) {
       {spend > 0 && <div className="card mt12"><b className="h3">어디에 썼을까?</b>
         <div className="lg-donut mt12"><Donut parts={cats.map((c) => ({ v: c.amount, c: c.c }))} size={132} sw={22}><div><div className="cap">가장 많이</div><b>{cats[0]?.category}</b></div></Donut>
           <div className="lg-leg">{cats.slice(0, 6).map((c) => <div key={c.category}><i style={{ background: c.c }} /><span>{c.category}</span><b>{Math.round(c.amount / spend * 100)}%</b></div>)}</div></div></div>}
-      <div className="between mt24"><b className="h3">기록 {d.entries.length}개</b>{kidMe && <button className="more" onClick={() => go('diary')}>주간 일기<Chev /></button>}</div>
-      {byDay.length ? byDay.map((g) => (
+      <div className="between mt24"><b className="h3">기록 {list.length}개</b><button className="lg-sort" onClick={async () => { const v = await pickSheet('어떻게 볼까?', LS); if (v) setSort(v); }}><Ico n="sort" size={14} />{sort}</button></div>
+      <div className="lg-flt mt12">{LFLT.map(([k, l]) => <button key={k} className={cx(kind === k && 'on')} onClick={() => { haptic(5); setKind(k); }}>{l}<em>{cnt(k)}</em></button>)}</div>
+      {flat ? (flat.length ? <div className="card mt12" style={{ padding: '2px 14px' }}>{flat.map((e) => <EntryRow key={e.id} e={e} date onTap={() => entrySheet(e, kidMe)} />)}</div> : null)
+      : byDay.length ? byDay.map((g) => (
         <div key={g.d}><div className="lg-day"><b>{md(g.d)} {dw(g.d)}요일</b>{g.d === gd && <span className="chip bl">오늘</span>}<em>{g.items.length}개</em></div>
           <div className="card" style={{ padding: '2px 14px' }}>{g.items.map((e) => <EntryRow key={e.id} e={e} onTap={() => entrySheet(e, kidMe)} />)}</div></div>))
-        : <div className="mt12"><Empty img="p_book">{kidMe ? <>아직 적은 게 없어요<br />오늘 쓴 돈부터 적어 볼까?</> : '이 기간에는 기록이 없어요'}</Empty></div>}
+        : null}
+      {!list.length && <div className="mt12"><Empty img="p_book">{d.entries.length ? '이 종류의 기록이 없어요' : kidMe ? <>아직 적은 게 없어요<br />오늘 쓴 돈부터 적어 볼까?</> : '이 기간에는 기록이 없어요'}</Empty></div>}
       {!kidMe && <div className="cap center mt16">기록을 누르면 반응을 남길 수 있어요</div>}
     </>
   );

@@ -7,6 +7,7 @@ import { uiStore } from './ui';
 export const actions = {}; // 화면 간 공유 액션 (timeSheet 등) — 순환 import 방지
 
 const SV = {
+  sort: <path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5" />,
   back: <path d="M15 5l-7 7 7 7" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,
   bell: <><path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10 20a2 2 0 004 0" /></>,

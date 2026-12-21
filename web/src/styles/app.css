@@ -594,3 +594,17 @@
 .lg-fold.on svg{transform:rotate(-90deg)}
 .lg-foldl{margin-top:6px;padding:0 4px;animation:inF .25s ease both}
 .lg-q img{right:8px;top:8px;width:52px}
+.lg-q{min-height:112px}
+.lg-q span{font-size:13.5px}
+.lg-q b{font-size:19px}
+.lg-sec{position:relative;margin:22px -20px 0;padding:22px 20px 0;border-top:8px solid var(--g100)}
+.lg-sec b{display:block;font-size:19px;font-weight:900;letter-spacing:-.3px}
+.lg-sec span{display:block;margin-top:2px;font-size:13px;color:var(--g500)}
+/* 기록 정렬 · 필터 */
+.lg-sort{display:flex;align-items:center;gap:4px;height:32px;padding:0 12px;border-radius:99px;background:#fff;box-shadow:var(--sh);font-size:13px;font-weight:800;color:var(--g700)}
+.lg-flt{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.lg-flt::-webkit-scrollbar{display:none}
+.lg-flt button{flex:none;display:flex;align-items:center;gap:5px;height:36px;padding:0 14px;border-radius:99px;background:#fff;border:1px solid var(--g200);font-size:14px;font-weight:800;color:var(--g600)}
+.lg-flt button em{font-style:normal;font-size:12px;color:var(--g400)}
+.lg-flt button.on{background:var(--g900);border-color:var(--g900);color:#fff}
+.lg-flt button.on em{color:rgba(255,255,255,.7)}
