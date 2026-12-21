@@ -378,7 +378,7 @@ function Family() {
           <div className="card mt12 center"><div className="h3">가족 코드 보내기</div><div className="sub mt4">{parent ? '아이에게 코드를 알려주면 우리 가족으로 연결돼요' : '보호자에게 코드를 알려주면 연결돼요'}</div>
             <div className="mt16">{code ? <><div className="code6">{code.split('').map((c, i) => <span key={i} style={{ animationDelay: i * 80 + 'ms' }}>{c}</span>)}</div><div className="cap mt12">24시간 동안 쓸 수 있어요</div></> : <button className="btn sm" onClick={make}>코드 만들기</button>}</div></div>
           <div className="card mt12"><div className="h3">코드로 연결하기</div><div className="sub mt4">{parent ? '다른 가족에게 받은 6자리 코드를 입력해요' : '보호자에게 받은 6자리 코드를 입력해요'}</div>
-            <input ref={cref} className="codein mt12" maxLength={6} placeholder="6자리 코드" autoComplete="off" value={cin} onChange={(e) => setCin(e.target.value.toUpperCase())} /><button className="btn mt12" onClick={join}>연결 요청</button></div>
+            <input ref={cref} className="codein mt12" maxLength={6} placeholder="ABC123" autoComplete="off" value={cin} onChange={(e) => setCin(e.target.value.toUpperCase())} /><button className="btn mt12" onClick={join}>연결 요청</button></div>
         </>}
       </div>
     </Screen>

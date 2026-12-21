@@ -461,7 +461,7 @@ async function photoGet(uid, id) {
   const c = await pool.connect();
   try {
     const me = await ctx(c, uid);
-    const p = await q1(c, 'SELECT p.mime, p.data FROM ledger_photos p JOIN users u ON u.id = p.kid_id WHERE p.id = $1 AND u.family_id = $2', [id, me.family_id]);
+    const p = await q1(c, 'SELECT p.mime, p.data FROM ledger_photos p JOIN users u ON u.id = p.kid_id WHERE p.id = $1 AND u.family_id = $2 AND (p.kid_id = $3 OR $4)', [id, me.family_id, me.id, me.role === 'parent']); // 사진은 본인과 보호자만 (형제끼리는 못 봐요)
     if (!p) throw new HttpError(404, '없는 사진이에요');
     return { src: `data:${p.mime};base64,${p.data.toString('base64')}` };
   } finally { c.release(); }
@@ -788,6 +788,9 @@ async function quizAnswer(uid, b, id) {
     const q = await q1(c, `SELECT q.* FROM quizzes q JOIN quiz_sets s ON s.id = q.set_id WHERE q.id = $1 AND s.status IN ('published', 'archived')`, [int(id, 1, 1e6, '퀴즈')]);
     if (!q) bad('없는 퀴즈예요');
     const ans = str(b.answer, 300); if (!ans) bad('답을 골라 주세요');
+    // OX는 O/X, 객관식은 보기 번호만 받아요 (엉뚱한 값이 관리자 오답 통계에 섞이지 않게)
+    if (q.kind === 'ox' && ans !== 'O' && ans !== 'X') bad('O나 X를 골라 주세요');
+    if (q.kind === 'choice' && !(/^\d+$/.test(ans) && +ans < (q.options?.length || 0))) bad('보기에서 골라 주세요');
     const correct = q.kind === 'essay' ? ans.length >= 5 : ans === q.answer;
     const attempt = b.attempt === 2 ? 2 : 1;
     // 첫 오답이면 정답을 알려주지 않고 힌트만 주고 다시 고르게 해요 (힌트 효과 통계용으로 기록만 남김)
