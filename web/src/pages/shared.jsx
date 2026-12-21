@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, setUid, loadMe, useMe, ME, isKid, curKid, useCurKid, won, pp, md, dw, DOW, sleep, haptic, cx, refresh, useData, run } from '../lib/core';
 import { go, back } from '../lib/nav';
+import { hideBoot } from '../lib/boot';
 import { sheet, closeSheet, toast, celebrate, busyCele, confirmBox, numpadSheet, flipDate, setWarp, uiStore } from '../lib/ui';
 import { Img, Ico, Vid, Hdr, TopBar, Say, Empty, Chev, Count, Skel, Screen, Bar, LvProgress, actions } from '../lib/kit';
 import { confetti, sparks, floatText, rel, shake, bump, stickerBurst, hearts, achieve, starRain } from '../lib/fx';
@@ -10,10 +11,12 @@ import { rankSheet } from './rank';
 
 /* ── 스플래시 ── */
 function Splash() {
-  useEffect(() => { const t = setTimeout(() => go('intro', {}, 'root'), 2600); return () => clearTimeout(t); }, []);
+  // 부팅 스플래시가 이 화면을 덮고 있다가 넘어갈 때 함께 걷혀요 (영상이 처음부터 다시 시작되는 끊김 방지)
+  const next = () => { go('intro', {}, 'root'); hideBoot(); };
+  useEffect(() => { const t = setTimeout(next, 2600); return () => clearTimeout(t); }, []);
   const snow = useMemo(() => Array.from({ length: 22 }, (_, i) => ({ left: Math.random() * 100 + '%', animationDuration: 4 + Math.random() * 5 + 's', animationDelay: -Math.random() * 6 + 's', '--dx': (Math.random() - 0.5) * 80 + 'px', width: 4 + Math.random() * 6, height: 4 + Math.random() * 6, key: i })), []);
   return (
-    <div className="splash" onClick={() => go('intro', {}, 'root')}>
+    <div className="splash" onClick={next}>
       <Vid n="v_splash" poster="k_splash" className="spv" />
       <div className="snow">{snow.map(({ key, ...s }) => <i key={key} style={s} />)}</div>
       <div className="spt"><Img n="o_logo" className="lg" /><h1>핀구</h1><p>우리 가족 첫 금융 놀이터</p></div>
