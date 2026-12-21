@@ -49,11 +49,15 @@ enablePullRefresh(el);
 el.addEventListener('scroll', (e) => { const b = e.target; if (b.classList?.contains('body')) b.parentElement.classList.toggle('scrolled', b.scrollTop > 4); }, true);
 window.__fg = { go, api, actions, refresh }; // 체험판 디버그용
 
+// 부팅 스플래시(index.html #boot) 걷기: 로그인한 사용자도 펭귄을 잠깐(최소 0.9초) 보고 홈으로 가요
+const T0 = performance.now();
+const hideBoot = (min = 0) => setTimeout(() => { const b = document.getElementById('boot'); if (!b) return; b.classList.add('out'); setTimeout(() => b.remove(), 400); }, Math.max(0, min - (performance.now() - T0)));
+
 (async () => {
   if (getUid()) {
-    try { await loadMe(); go(isKid() ? 'k_home' : 'p_home', {}, 'root'); return; } catch { /* 세션 만료 */ }
+    try { await loadMe(); go(isKid() ? 'k_home' : 'p_home', {}, 'root'); hideBoot(900); return; } catch { /* 세션 만료 */ }
   }
-  go('splash', {}, 'root');
+  go('splash', {}, 'root'); hideBoot(1200); // 아래 스플래시의 등장 애니메이션이 끝난 뒤 걷어서 같은 그림으로 자연스럽게 이어져요
 })();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {});

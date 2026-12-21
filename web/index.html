@@ -13,11 +13,22 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preload" as="image" href="/assets/k_splash.webp">
+<style>
+/* 부팅 스플래시: JS가 뜨기 전부터 바로 보이고, 첫 화면이 그려지면 사라져요 */
+#boot{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;z-index:9999;background:#348BFF url(/assets/k_splash.webp) center bottom/cover no-repeat;display:flex;flex-direction:column;align-items:center;padding-top:calc(env(safe-area-inset-top) + 9vh);color:#fff;font-family:"Pretendard Variable",Pretendard,-apple-system,sans-serif;text-shadow:0 2px 12px rgba(6,25,77,.25);transition:opacity .35s ease;pointer-events:none}
+#boot:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(52,139,255,.55) 0%,rgba(52,139,255,0) 42%);pointer-events:none}
+#boot img{position:relative;z-index:1;width:88px;height:88px;border-radius:26px;box-shadow:0 20px 40px rgba(6,25,77,.25)}
+#boot b{position:relative;z-index:1;font-size:40px;font-weight:900;letter-spacing:-.04em;margin-top:18px}
+#boot span{position:relative;z-index:1;opacity:.9;margin-top:4px}
+#boot.out{opacity:0;pointer-events:none}
+</style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 </head>
 <body>
 <div id="app"></div>
+<div id="boot"><img src="/assets/o_logo.webp" alt=""><b>핀구</b><span>우리 가족 첫 금융 놀이터</span></div>
 <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>
