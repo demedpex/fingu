@@ -500,6 +500,7 @@ export function MoreMenu() {
         <Row img="o_diary" t={kid ? '주간 일기' : '아이 주간 일기'} onClick={() => go('diary')} />
         <Row img="o_notes" t="용돈 계약서" onClick={() => go('contract')} />
         {kid && <Row img="p_glass_smile" t="캐릭터 꾸미기" onClick={() => go('items')} />}
+        {kid && <Row img="o_coins" t="돈 박물관 게임" onClick={() => go('money')} />}
         {kid && <Row img="r_crown" t="이번 주 랭킹" onClick={() => go('rank')} />}
         {kid && <Row img="r_trophy" t="나의 배지" onClick={() => go('badges')} />}
         {!kid && <Row img="r_crown" t="아이 랭킹 설정" onClick={rankSheet} />}

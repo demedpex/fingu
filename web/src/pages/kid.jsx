@@ -624,6 +624,7 @@ function KQuiz() {
   return (
     <Screen h={<TopBar title="퀴즈" />} bodyCls="quizbg">
       <div className="pad stg qpad">
+        <button className="mz-ban tap" onClick={() => go('money')}><span className="grow"><em>새 게임</em><b>돈 박물관</b><span>진짜 돈 사진 보고 얼마인지 맞혀 봐!</span></span><span className="mz-banimg"><Img n="m_n10000" className="a" /><Img n="m_c100" className="b" /></span><i>›</i></button>
         <div className="seg"><button className={cx(tab === 'map' && 'on')} onClick={() => pick('map')}>퀴즈 지도</button><button className={cx(tab === 'list' && 'on')} onClick={() => pick('list')}>퀴즈 목록 <small className="qcnt">{solved}/{qs.length}</small></button></div>
         {tab === 'map' ? <>
           <div className="card mt8 kmcard"><KoreaMap qs={qs} cur={cur} avatar={me.user.avatar} /></div>

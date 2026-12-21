@@ -15,8 +15,9 @@ import { kidPages } from './pages/kid';
 import { rankPages } from './pages/rank';
 import { parentPages } from './pages/parent';
 import { ledgerPages } from './pages/ledger';
+import { moneyPages } from './pages/money';
 
-register({ ...sharedPages, ...kidPages, ...parentPages, ...rankPages, ...ledgerPages });
+register({ ...sharedPages, ...kidPages, ...parentPages, ...rankPages, ...ledgerPages, ...moneyPages });
 setToastFn(toast);
 setCloseOverlays(() => { const s = uiStore.get(); if (s.cele || s.warp) return true; return closeSheet(); });
 setAuthLost(() => go('splash', {}, 'root'));
