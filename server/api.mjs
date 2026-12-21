@@ -16,7 +16,6 @@ const int = (v, min, max, name) => {
 const str = (v, max, def = '') => String(v ?? def).trim().slice(0, max);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const START = { kid: 100000, parent: 500000 };
 const MOCK_START = 50000;   // 보호자가 주식 탐정을 허락할 때 기본 투자금
 const REFILL_UNDER = 10000; // 모의투자금이 이 아래로 떨어지면 다시 채워달라고 할 수 있어요
 const CYCLE_DAYS = { weekly: 7, biweekly: 14, monthly: 30 };
@@ -57,20 +56,7 @@ const nm = (u) => u.call_name || u.nickname;
 const pp = (w, a, b) => { const ch = String(w).trim().slice(-1), c = ch.charCodeAt(0); const has = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 !== 0 : /[0-9]/.test(ch) ? '013678'.includes(ch) : /[lmnr]/i.test(ch); return has ? a : b; };
 const ga = (w) => w + pp(w, '이', '가'), eul = (w) => w + pp(w, '을', '를');
 
-async function move(c, ownerId, amount, type, memo, gd, o = {}) {
-  let w;
-  try {
-    w = await q1(c, 'UPDATE wallets SET balance = balance + $2 WHERE owner_id = $1 RETURNING id, balance', [ownerId, amount]);
-  } catch (e) {
-    if (e.code === '23514') bad(o.lowMsg || '핀머니가 부족해요');
-    throw e;
-  }
-  if (!w) bad('지갑이 없어요');
-  await c.query(`INSERT INTO transactions (wallet_id, type, amount, balance_after, counterparty, ref_table, ref_id, memo, game_date)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [w.id, type, amount, w.balance, o.cp || null, o.refTable || null, o.refId || null, String(memo || '').slice(0, 60), gd]);
-  return w.balance;
-}
-// 모의투자금: 선불 핀머니(wallets)와 완전히 분리된 가짜 돈
+// 모의투자금: 주식 탐정 전용 가짜 돈 (용돈기입장과 따로)
 async function mockMove(c, uid, amount) {
   const r = await q1(c, 'UPDATE users SET mock_balance = mock_balance + $2 WHERE id = $1 AND mock_balance + $2 >= 0 RETURNING mock_balance', [uid, amount]);
   if (!r) bad('모의투자금이 부족해요');
@@ -111,8 +97,9 @@ export const RANK_RULES = {
   quiz: [20, 100, '퀴즈 처음 맞히기', 'o_q'],
   quiz_re: [3, 15, '맞힌 퀴즈 다시 맞히기', 'r_medal'],
   quiz_try: [2, 10, '퀴즈 도전하기 (틀려도)', 'e_think'],
-  diary: [30, 30, '소비일기 쓰기', 'o_diary'],
-  goal: [5, 15, '모으기에 돈 넣기', 'o_piggycoin'],
+  ledger: [5, 15, '용돈기입장 적기', 'o_notes'],
+  diary: [30, 30, '주간 일기 쓰기', 'o_diary'],
+  goal: [5, 15, '모았어요 기록하기', 'o_piggycoin'],
   goal_done: [30, 60, '모으기 목표 성공', 'r_gift'],
   case: [15, 45, '사건 추리하기', 'p_det_mag'],
   case_win: [20, 60, '추리 성공', 'r_trophy'],
@@ -205,16 +192,7 @@ async function newUser(c, fid, o) {
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
   [fid, o.role, o.nickname, o.avatar, o.role === 'kid' ? o.ageBand : null, o.role === 'parent' ? o.relation : null,
     o.callName || null, !!o.owner, !!o.bot, fc]);
-  await c.query('INSERT INTO wallets (owner_id, balance) VALUES ($1, 0)', [u.id]);
   return u;
-}
-async function buyProduct(c, kid, productId, needWant, gd) {
-  const p = await q1(c, 'SELECT * FROM products WHERE id = $1 AND active AND NOT is_goal', [productId]);
-  if (!p) bad('없는 상품이에요');
-  const pu = await q1(c, `INSERT INTO purchases (kid_id, product_id, price, category, need_want, place, game_date)
-    VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [kid.id, p.id, p.price, p.category, needWant, `핀구마켓 · ${p.name}`.slice(0, 30), gd]);
-  const bal = await move(c, kid.id, -p.price, 'purchase', p.name, gd, { refTable: 'purchases', refId: pu.id });
-  return { purchaseId: pu.id, product: p, balance: bal };
 }
 const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const dow = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
@@ -283,8 +261,7 @@ async function demoStart(_, b) {
     const gd = f.game_date;
     const me = await newUser(c, f.id, { role, nickname, avatar, ageBand, relation, owner: role === 'parent', callName: role === 'parent' ? { mom: '엄마', dad: '아빠', guardian: '보호자' }[relation] : null });
     await c.query('UPDATE users SET login_id = $2, pw_hash = $3 WHERE id = $1', [me.id, loginId, pwHash]);
-    await move(c, me.id, START[role], 'start_bonus', '체험용 시작 잔액', gd);
-    await notify(c, me.id, 'welcome', '핀구에 온 걸 환영해요!', `체험용 지갑에 ${START[role].toLocaleString()} 핀머니가 있어요`, 'wallet', gd);
+    await notify(c, me.id, 'welcome', '핀구에 온 걸 환영해요!', role === 'kid' ? '오늘 쓴 돈, 받은 돈을 용돈기입장에 적어봐요' : '아이와 가족 연결을 하면 기입장을 함께 볼 수 있어요', role === 'kid' ? 'ledger' : 'family', gd);
     return { userId: me.id };
   });
 }
@@ -293,25 +270,25 @@ async function getMe(uid) {
   const c = await pool.connect();
   try {
     const me = await ctx(c, uid);
-    const members = await qa(c, `SELECT u.id, u.role, u.nickname, u.call_name, u.avatar, u.is_bot, u.level, u.title, w.balance, u.mock_balance, u.stock_ok, COALESCE((u.settings->>'rankOff')::bool, false) AS rank_off,
+    const members = await qa(c, `SELECT u.id, u.role, u.nickname, u.call_name, u.avatar, u.is_bot, u.level, u.title, u.mock_balance, u.stock_ok, COALESCE((u.settings->>'rankOff')::bool, false) AS rank_off,
         (SELECT row_to_json(r) FROM (SELECT id, kind, amount, feeling, plan, created_at FROM mock_requests WHERE kid_id = u.id AND status = 'pending' ORDER BY id DESC LIMIT 1) r) AS mock_req
-      FROM users u LEFT JOIN wallets w ON w.owner_id = u.id WHERE u.family_id = $1 ORDER BY u.role DESC, u.is_bot, u.created_at`, [me.family_id]);
-    const bal = members.find((m) => m.id === me.id)?.balance ?? 0;
+      FROM users u WHERE u.family_id = $1 ORDER BY u.role DESC, u.is_bot, u.created_at`, [me.family_id]);
     if (me.role === 'kid') await rankPt(c, me, 'attend'); // 랭킹 출석 (하루 1번)
     const unread = (await q1(c, 'SELECT count(*)::int n FROM notifications WHERE user_id = $1 AND read_at IS NULL', [me.id])).n;
     let missions = (await qa(c, 'SELECT mission_key FROM demo_missions WHERE family_id = $1', [me.family_id])).map((r) => r.mission_key);
     if (me.role === 'kid') { // 아이 미션·배지는 형제끼리 섞이지 않게 내 활동 기준으로 (시간 여행만 가족 공통)
-      const k = await q1(c, `SELECT EXISTS (SELECT 1 FROM purchases WHERE kid_id = $1) buy, EXISTS (SELECT 1 FROM quiz_answers WHERE user_id = $1) quiz,
+      const k = await q1(c, `SELECT EXISTS (SELECT 1 FROM ledger_entries WHERE kid_id = $1) ledger, EXISTS (SELECT 1 FROM quiz_answers WHERE user_id = $1) quiz,
         EXISTS (SELECT 1 FROM goals WHERE kid_id = $1) goal, EXISTS (SELECT 1 FROM contracts WHERE kid_id = $1 AND status IN ('signed','ended') AND parent_signed_at IS NOT NULL) contract,
         EXISTS (SELECT 1 FROM detective_notes WHERE user_id = $1) stock, EXISTS (SELECT 1 FROM diaries WHERE kid_id = $1) diary`, [me.id]);
       missions = [...missions.filter((x) => x === 'time'), ...Object.keys(k).filter((x) => k[x])];
+      if (await streakOf(c, me.id, me.game_date) >= 7) missions.push('streak7');
     }
     const pendingLinks = me.role === 'parent'
       ? (await q1(c, `SELECT count(*)::int n FROM link_requests WHERE family_id = $1 AND status = 'pending'`, [me.family_id])).n : 0;
     return {
       user: { id: me.id, loginId: me.login_id || null, role: me.role, nickname: me.nickname, avatar: me.avatar, callName: me.call_name, ageBand: me.age_band, relation: me.relation, friendCode: me.friend_code, title: me.title, isOwner: me.is_owner },
       family: { id: me.family_id, name: me.family_name, gameDate: me.game_date, isDemo: me.is_demo },
-      level: await levelInfo(c, me), balance: bal, members, unread, missions, pendingLinks,
+      level: await levelInfo(c, me), members, unread, missions, pendingLinks,
     };
   } finally { c.release(); }
 }
@@ -328,83 +305,245 @@ async function updateMe(uid, b) {
   });
 }
 
-/* ───────── 지갑 / 마켓 / 용돈 ───────── */
+/* ───────── 용돈기입장 (실제 돈 없음 · 아이가 직접 적는 장부) ───────── */
 const products = () => pool.query('SELECT id, name, price, category, image, is_goal FROM products WHERE active ORDER BY is_goal, category, price').then((r) => r.rows);
-
-async function buy(uid, b) {
-  return tx(async (c) => {
-    const me = await ctx(c, uid); needRole(me, 'kid');
-    const nw = b.needWant === 'need' ? 'need' : 'want';
-    const r = await buyProduct(c, me, int(b.productId, 1, 1e6, '상품'), nw, me.game_date);
-    await notifyParents(c, me.family_id, 'purchase', `${ga(me.nickname)} ${eul(r.product.name)} 샀어요`, `${r.product.price.toLocaleString()}원 · ${nw === 'need' ? '필요해' : '갖고 싶어'}`, 'kid', me.game_date);
-    await mission(c, me.family_id, 'buy');
-    return { balance: r.balance, purchaseId: r.purchaseId };
-  });
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const L_MOODS = ['happy', 'proud', 'love', 'wow', 'meh', 'worried', 'sad'];
+const L_ICON = /^[a-z]_[a-z0-9_]{1,30}$/;
+const kidOf = async (c, me, id) => { const k = me.role === 'kid' ? me : await member(c, me, id); needRole(k, 'kid'); return k; };
+async function streakOf(c, kidId, gd) { // 오늘(또는 어제)까지 며칠 연속으로 적었는지
+  const days = new Set((await qa(c, `SELECT DISTINCT entry_date::text d FROM ledger_entries WHERE kid_id = $1 AND entry_date > $2::date - 60 AND entry_date <= $2`, [kidId, gd])).map((r) => r.d));
+  let d = days.has(gd) ? gd : addDays(gd, -1), n = 0;
+  while (days.has(d)) { n++; d = addDays(d, -1); }
+  return n;
 }
-async function txList(uid, qs) {
+const sumSql = `COALESCE(sum(amount) FILTER (WHERE kind = 'income'), 0)::int income,
+  COALESCE(sum(amount) FILTER (WHERE kind = 'spend' AND NOT from_goal), 0)::int spend,
+  COALESCE(sum(amount) FILTER (WHERE kind = 'spend' AND from_goal), 0)::int goal_spend,
+  COALESCE(sum(amount) FILTER (WHERE kind = 'save'), 0)::int save, count(*)::int n`;
+async function ledgerList(uid, qs) {
   const c = await pool.connect();
   try {
-    const me = await ctx(c, uid); const who = await member(c, me, qs.get('user'));
-    return qa(c, `SELECT t.id, t.type, t.amount, t.balance_after, t.memo, t.game_date, t.created_at, u.nickname AS cp_name, u.call_name AS cp_call,
-        p.category, pr.image
-      FROM transactions t JOIN wallets w ON w.id = t.wallet_id
-      LEFT JOIN users u ON u.id = t.counterparty
-      LEFT JOIN purchases p ON t.ref_table = 'purchases' AND p.id = t.ref_id
-      LEFT JOIN products pr ON pr.id = p.product_id
-      WHERE w.owner_id = $1 ORDER BY t.game_date DESC, t.created_at DESC LIMIT 100`, [who.id]);
+    const me = await ctx(c, uid); const kid = await kidOf(c, me, qs.get('kid'));
+    const gd = me.game_date, base = DATE_RE.test(qs.get('date') || '') ? qs.get('date') : gd;
+    const month = qs.get('range') === 'month';
+    const from = month ? base.slice(0, 8) + '01' : monday(base);
+    const to = month ? addDays(addDays(from, 32).slice(0, 8) + '01', -1) : addDays(from, 6);
+    const entries = await qa(c, `SELECT e.id, e.kind, e.category, e.item, e.icon, e.amount, e.need_want, e.source, e.mood, e.memo, e.tags, e.photo_id, e.goal_id, e.from_goal,
+        e.entry_date::text AS date, e.created_at, r.emoji
+      FROM ledger_entries e LEFT JOIN ledger_reactions r ON r.entry_id = e.id
+      WHERE e.kid_id = $1 AND e.entry_date BETWEEN $2 AND $3 ORDER BY e.entry_date DESC, e.created_at DESC`, [kid.id, from, to]);
+    const sum = await q1(c, `SELECT ${sumSql} FROM ledger_entries WHERE kid_id = $1 AND entry_date BETWEEN $2 AND $3`, [kid.id, from, to]);
+    const all = await q1(c, `SELECT ${sumSql} FROM ledger_entries WHERE kid_id = $1 AND entry_date <= $2`, [kid.id, gd]);
+    const cats = await qa(c, `SELECT category, sum(amount)::int amount, count(*)::int n FROM ledger_entries WHERE kid_id = $1 AND kind = 'spend' AND NOT from_goal AND entry_date BETWEEN $2 AND $3 GROUP BY 1 ORDER BY 2 DESC`, [kid.id, from, to]);
+    const gives = await qa(c, `SELECT g.id, g.amount, g.source, g.memo, g.game_date::text AS date, COALESCE(u.call_name, u.nickname) AS from_name, g.request_id
+      FROM allowance_gives g JOIN users u ON u.id = g.parent_id WHERE g.kid_id = $1 AND g.recorded_at IS NULL ORDER BY g.created_at DESC LIMIT 5`, [kid.id]);
+    return { kid: { id: kid.id, nickname: kid.nickname }, gameDate: gd, from, to, range: month ? 'month' : 'week', entries, sum, cats, gives,
+      left: all.income - all.spend - all.save, streak: await streakOf(c, kid.id, gd), total: all.n };
   } finally { c.release(); }
 }
-async function purchaseList(uid, qs) {
-  const c = await pool.connect();
-  try {
-    const me = await ctx(c, uid); const kid = await member(c, me, qs.get('kid')); needRole(kid, 'kid');
-    return qa(c, `SELECT p.id, p.price, p.category, p.need_want, p.game_date, pr.name, pr.image, r.emoji
-      FROM purchases p JOIN products pr ON pr.id = p.product_id LEFT JOIN purchase_reactions r ON r.purchase_id = p.id
-      WHERE p.kid_id = $1 ORDER BY p.game_date DESC, p.created_at DESC LIMIT 60`, [kid.id]);
-  } finally { c.release(); }
+// 모았어요 기록 → 모으기 저금통에 반영
+async function saveToGoal(c, me, g, amount, gd) {
+  if (g.status !== 'active') bad('진행 중인 모으기가 아니에요');
+  const left = g.target - g.saved - g.help_amount;
+  if (left <= 0) bad('이미 목표를 다 모았어요');
+  const amt = Math.min(amount, left);
+  await c.query(`INSERT INTO goal_deposits (goal_id, user_id, amount, kind, game_date) VALUES ($1,$2,$3,'own',$4)`, [g.id, me.id, amt, gd]);
+  const ng = await q1(c, 'UPDATE goals SET saved = saved + $2 WHERE id = $1 RETURNING *', [g.id, amt]);
+  await rankPt(c, me, 'goal');
+  const done = await checkGoal(c, ng, gd);
+  return { goal: { ...ng, status: done ? 'success' : ng.status }, amt, done };
 }
-async function react(uid, b, id) {
-  return tx(async (c) => {
-    const me = await ctx(c, uid); needRole(me, 'parent');
-    const emoji = ['👍', '🤔', '❤️', '😮'].includes(b.emoji) ? b.emoji : '👍';
-    const p = await q1(c, `SELECT p.id, p.kid_id, pr.name FROM purchases p JOIN products pr ON pr.id = p.product_id JOIN users u ON u.id = p.kid_id
-      WHERE p.id = $1 AND u.family_id = $2`, [id, me.family_id]);
-    if (!p) bad('없는 소비 내역');
-    await c.query(`INSERT INTO purchase_reactions (purchase_id, parent_id, emoji) VALUES ($1,$2,$3)
-      ON CONFLICT (purchase_id) DO UPDATE SET emoji = EXCLUDED.emoji, parent_id = EXCLUDED.parent_id`, [p.id, me.id, emoji]);
-    await notify(c, p.kid_id, 'reaction', `${ga(nm(me))} ${p.name}에 ${emoji}를 남겼어요`, null, 'spend', me.game_date);
-    return { ok: true };
-  });
-}
-async function sendAllowance(c, from, kid, amount, memo, gd) {
-  await move(c, from.id, -amount, 'allowance_out', memo, gd, { cp: kid.id, lowMsg: '보호자 지갑 잔액이 부족해요' });
-  const bal = await move(c, kid.id, amount, 'allowance_in', memo, gd, { cp: from.id });
-  await notify(c, kid.id, 'allowance', `${ga(nm(from))} 용돈 ${amount.toLocaleString()}원을 보냈어요`, memo, 'wallet', gd);
-  await mission(c, kid.family_id, 'allowance');
-  return bal;
-}
-async function allowance(uid, b) {
-  return tx(async (c) => {
-    const me = await ctx(c, uid); needRole(me, 'parent');
-    const kid = await member(c, me, b.kidId); needRole(kid, 'kid');
-    const amount = int(b.amount, 100, 1000000, '금액');
-    await sendAllowance(c, me, kid, amount, str(b.memo, 60) || '용돈', me.game_date);
-    return { ok: true };
-  });
-}
-async function allowanceRequest(uid, b) {
+async function ledgerCreate(uid, b) {
   return tx(async (c) => {
     const me = await ctx(c, uid); needRole(me, 'kid');
-    const amount = int(b.amount, 100, 100000, '금액');
-    const reason = str(b.reason, 60) || '용돈이 필요해요';
-    const ps = await parentsOf(c, me.family_id);
-    if (!ps.length) bad('연결된 보호자가 없어요');
-    if (ps.some((p) => !p.is_bot)) {
-      await notifyParents(c, me.family_id, 'allow_req', `${ga(me.nickname)} 용돈 ${amount.toLocaleString()}원을 요청했어요`, reason, 'kid', me.game_date);
-      return { auto: false };
+    const kind = ['spend', 'income', 'save'].includes(b.kind) ? b.kind : bad('기록 종류를 골라 주세요');
+    let amount = int(b.amount, 1, 1000000, '금액');
+    const gd = me.game_date;
+    const date = DATE_RE.test(b.date || '') ? b.date : gd;
+    if (date > gd || date < addDays(gd, -30)) bad('오늘부터 30일 전까지만 적을 수 있어요');
+    let item = str(b.item, 30), category = str(b.category, 10) || (kind === 'income' ? '용돈' : kind === 'save' ? '저금' : '기타');
+    let icon = L_ICON.test(b.icon || '') ? b.icon : null;
+    const tags = (Array.isArray(b.tags) ? b.tags : []).map((t) => str(t, 12)).filter(Boolean).slice(0, 5);
+    const mood = L_MOODS.includes(b.mood) ? b.mood : null;
+    let photo = null, goal = null, give = null, saved = null;
+    if (b.photoId) {
+      if (!UUID.test(b.photoId)) bad('사진을 다시 올려 주세요');
+      photo = await q1(c, 'SELECT id FROM ledger_photos WHERE id = $1 AND kid_id = $2', [b.photoId, me.id]);
+      if (!photo) bad('사진을 다시 올려 주세요');
     }
-    await sendAllowance(c, ps[0], me, amount, `요청 승인 · ${reason}`, me.game_date);
-    return { auto: true, from: nm(ps[0]) };
+    if (kind === 'save' && b.goalId) {
+      if (!UUID.test(b.goalId)) bad('없는 모으기예요');
+      goal = await lockGoal(c, me, b.goalId);
+      if (goal.kid_id !== me.id) bad('내 모으기가 아니에요');
+      saved = await saveToGoal(c, me, goal, amount, date);
+      amount = saved.amt;
+      item = item || goal.name; icon = icon || goal.icon;
+    }
+    if (kind === 'income' && b.giveId) {
+      if (!UUID.test(b.giveId)) bad('없는 기록이에요');
+      give = await q1(c, 'SELECT * FROM allowance_gives WHERE id = $1 AND kid_id = $2 AND recorded_at IS NULL FOR UPDATE', [b.giveId, me.id]);
+      if (!give) bad('이미 적은 용돈이에요');
+      await c.query('UPDATE allowance_gives SET recorded_at = now() WHERE id = $1', [give.id]);
+      if (give.request_id) await c.query(`UPDATE allowance_requests SET status = 'received' WHERE id = $1`, [give.request_id]);
+    }
+    if (!item) item = kind === 'income' ? (str(b.source, 20) || '용돈') : kind === 'save' ? '저금' : '';
+    if (!item) bad('무엇을 샀는지 골라 주세요');
+    const e = await q1(c, `INSERT INTO ledger_entries (kid_id, kind, category, item, icon, amount, need_want, source, mood, memo, tags, photo_id, goal_id, give_id, entry_date)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+    [me.id, kind, category, item, icon, amount, kind === 'spend' ? (b.needWant === 'need' ? 'need' : 'want') : null,
+      kind === 'income' ? str(b.source, 20) || null : null, mood, str(b.memo, 60) || null, tags, photo?.id || null, goal?.id || null, give?.id || null, date]);
+    const first = (await q1(c, 'SELECT count(*)::int n FROM ledger_entries WHERE kid_id = $1 AND entry_date = $2', [me.id, date])).n === 1;
+    const exp = await addExp(c, me, first ? 10 : 3, 'ledger', gd); // 하루 첫 기록에 경험치를 더 줘요 (금액과 상관없이)
+    await rankPt(c, me, 'ledger');
+    await mission(c, me.family_id, 'ledger');
+    const verb = { spend: '썼어요', income: '받았어요', save: '모았어요' }[kind];
+    await notifyParents(c, me.family_id, 'ledger', `${ga(me.nickname)} 기입장에 적었어요`, `${item} ${amount.toLocaleString()}원 ${verb}`, 'ledger', gd);
+    return { entry: e, exp, streak: await streakOf(c, me.id, gd), goal: saved?.goal || null, success: !!saved?.done };
+  });
+}
+async function ledgerDelete(uid, _b, id) {
+  return tx(async (c) => {
+    const me = await ctx(c, uid); needRole(me, 'kid');
+    const e = await q1(c, 'SELECT * FROM ledger_entries WHERE id = $1 AND kid_id = $2 FOR UPDATE', [id, me.id]);
+    if (!e) bad('없는 기록이에요');
+    if (e.goal_id && e.kind === 'save') await c.query(`UPDATE goals SET saved = GREATEST(saved - $2, 0) WHERE id = $1 AND status = 'active'`, [e.goal_id, e.amount]);
+    if (e.give_id) {
+      const g = await q1(c, 'UPDATE allowance_gives SET recorded_at = NULL WHERE id = $1 RETURNING request_id', [e.give_id]);
+      if (g?.request_id) await c.query(`UPDATE allowance_requests SET status = CASE WHEN answer_amount IS NULL THEN 'approved' ELSE 'adjusted' END::areq_status WHERE id = $1 AND status = 'received'`, [g.request_id]);
+    }
+    await c.query('DELETE FROM ledger_entries WHERE id = $1', [e.id]);
+    if (e.photo_id) await c.query('DELETE FROM ledger_photos WHERE id = $1', [e.photo_id]);
+    return { ok: true };
+  });
+}
+async function ledgerReact(uid, b, id) {
+  return tx(async (c) => {
+    const me = await ctx(c, uid); needRole(me, 'parent');
+    const emoji = ['👍', '❤️', '👏', '🤔', '😮'].includes(b.emoji) ? b.emoji : '👍';
+    const e = await q1(c, `SELECT e.id, e.kid_id, e.item FROM ledger_entries e JOIN users u ON u.id = e.kid_id WHERE e.id = $1 AND u.family_id = $2`, [id, me.family_id]);
+    if (!e) bad('없는 기록이에요');
+    await c.query(`INSERT INTO ledger_reactions (entry_id, parent_id, emoji) VALUES ($1,$2,$3)
+      ON CONFLICT (entry_id) DO UPDATE SET emoji = EXCLUDED.emoji, parent_id = EXCLUDED.parent_id`, [e.id, me.id, emoji]);
+    await notify(c, e.kid_id, 'reaction', `${ga(nm(me))} '${e.item}' 기록에 ${emoji}를 남겼어요`, null, 'ledger', me.game_date);
+    return { ok: true };
+  });
+}
+// 물건 사진: 브라우저에서 줄이고(EXIF 제거) JPEG/PNG/WebP 로만 받아요. 가족만 볼 수 있어요
+const PHOTO_MAX = 700 * 1024;
+const PHOTO_MAGIC = { 'image/jpeg': [0xff, 0xd8, 0xff], 'image/png': [0x89, 0x50, 0x4e, 0x47], 'image/webp': [0x52, 0x49, 0x46, 0x46] };
+async function photoUpload(uid, b) {
+  const m = String(b.data || '').match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) bad('사진 파일만 올릴 수 있어요');
+  const buf = Buffer.from(m[2], 'base64');
+  if (!buf.length || buf.length > PHOTO_MAX) bad('사진이 너무 커요');
+  if (!PHOTO_MAGIC[m[1]].every((x, i) => buf[i] === x)) bad('사진 파일만 올릴 수 있어요');
+  return tx(async (c) => {
+    const me = await ctx(c, uid); needRole(me, 'kid');
+    const n = (await q1(c, `SELECT count(*)::int n FROM ledger_photos WHERE kid_id = $1 AND created_at > now() - interval '1 day'`, [me.id])).n;
+    if (n >= 30) bad('오늘은 사진을 너무 많이 올렸어요. 내일 다시 올려 주세요');
+    const r = await q1(c, 'INSERT INTO ledger_photos (kid_id, mime, data, size) VALUES ($1,$2,$3,$4) RETURNING id', [me.id, m[1], buf, buf.length]);
+    return { id: r.id };
+  });
+}
+async function photoGet(uid, id) {
+  const c = await pool.connect();
+  try {
+    const me = await ctx(c, uid);
+    const p = await q1(c, 'SELECT p.mime, p.data FROM ledger_photos p JOIN users u ON u.id = p.kid_id WHERE p.id = $1 AND u.family_id = $2', [id, me.family_id]);
+    if (!p) throw new HttpError(404, '없는 사진이에요');
+    return { src: `data:${p.mime};base64,${p.data.toString('base64')}` };
+  } finally { c.release(); }
+}
+
+/* ───────── 필요해요 카드 (용돈 요청 · 정보 전달용) / 용돈 줬어요 기록 ───────── */
+async function areqList(uid, qs) {
+  const c = await pool.connect();
+  try {
+    const me = await ctx(c, uid);
+    const kidId = me.role === 'kid' ? me.id : qs.get('kid') ? (await kidOf(c, me, qs.get('kid'))).id : null;
+    return qa(c, `SELECT r.*, r.need_by::text AS need_by, r.game_date::text AS date, u.nickname AS kid_name, u.avatar AS kid_avatar, COALESCE(d.call_name, d.nickname) AS decided_name
+      FROM allowance_requests r JOIN users u ON u.id = r.kid_id LEFT JOIN users d ON d.id = r.decided_by
+      WHERE r.family_id = $1 AND ($2::uuid IS NULL OR r.kid_id = $2) ORDER BY (r.status = 'pending') DESC, r.created_at DESC LIMIT 30`, [me.family_id, kidId]);
+  } finally { c.release(); }
+}
+async function giveRow(c, parent, kid, amount, source, memo, gd, requestId = null) {
+  return q1(c, `INSERT INTO allowance_gives (kid_id, parent_id, amount, source, memo, request_id, game_date) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+    [kid.id, parent.id, amount, source, memo || null, requestId, gd]);
+}
+async function areqCreate(uid, b) {
+  return tx(async (c) => {
+    const me = await ctx(c, uid); needRole(me, 'kid');
+    const amount = int(b.amount, 100, 500000, '금액');
+    const reason = str(b.reason, 30); if (!reason) bad('왜 필요한지 골라 주세요');
+    const needBy = DATE_RE.test(b.needBy || '') ? b.needBy : null;
+    if (needBy && needBy < me.game_date) bad('필요한 날은 오늘 이후로 골라 주세요');
+    const ps = await parentsOf(c, me.family_id);
+    if (!ps.length) bad('보호자와 연결해야 필요해요 카드를 보낼 수 있어요');
+    if ((await q1(c, `SELECT count(*)::int n FROM allowance_requests WHERE kid_id = $1 AND status = 'pending'`, [me.id])).n >= 3) bad('답을 기다리는 카드가 3장 있어요. 답이 오면 다시 보내요');
+    const r = await q1(c, `INSERT INTO allowance_requests (kid_id, family_id, amount, reason, memo, need_by, game_date) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      [me.id, me.family_id, amount, reason, str(b.memo, 100) || null, needBy, me.game_date]);
+    if (!ps.some((p) => !p.is_bot)) { // 체험용 자동 보호자: 바로 들어줘요
+      await c.query(`UPDATE allowance_requests SET status = 'approved', decided_by = $2, decided_at = now(), reply = $3 WHERE id = $1`, [r.id, ps[0].id, '좋아, 잘 쓰고 기입장에 꼭 적어줘!']);
+      await giveRow(c, ps[0], me, amount, '필요해요 카드', reason, me.game_date, r.id);
+      return { auto: true, from: nm(ps[0]) };
+    }
+    await notifyParents(c, me.family_id, 'allow_req', `${ga(me.nickname)} 필요해요 카드를 보냈어요`, `${reason} · ${amount.toLocaleString()}원`, 'requests', me.game_date);
+    return { auto: false, id: r.id };
+  });
+}
+const REQ_REJECT = ['이번 주 용돈으로 해보자', '지금은 꼭 필요하지 않아 보여', '모으기로 같이 모아보자', '다음에 이야기해보자', '이미 비슷한 걸 샀어'];
+async function areqDecide(uid, b, id) {
+  return tx(async (c) => {
+    const me = await ctx(c, uid); needRole(me, 'parent');
+    const r = await q1(c, `SELECT * FROM allowance_requests WHERE id = $1 AND family_id = $2 FOR UPDATE`, [id, me.family_id]);
+    if (!r) bad('없는 카드예요'); if (r.status !== 'pending') bad('이미 답한 카드예요');
+    const act = ['approve', 'adjust', 'reject'].includes(b.action) ? b.action : bad('답을 골라 주세요');
+    const reply = str(b.reply, 200) || null;
+    const kid = await q1(c, 'SELECT * FROM users WHERE id = $1', [r.kid_id]);
+    if (act === 'reject') {
+      const reason = str(b.reason, 30) || '다음에 이야기해보자';
+      await c.query(`UPDATE allowance_requests SET status = 'rejected', reject_reason = $2, reply = $3, decided_by = $4, decided_at = now() WHERE id = $1`, [r.id, reason, reply, me.id]);
+      await notify(c, kid.id, 'allow_req', `${ga(nm(me))} 필요해요 카드에 답했어요`, `${reason}${reply ? ' · ' + reply : ''}`, 'requests', me.game_date);
+    } else {
+      const amt = act === 'adjust' ? int(b.amount, 100, r.amount, '금액') : r.amount;
+      await c.query(`UPDATE allowance_requests SET status = $2, answer_amount = $3, reply = $4, decided_by = $5, decided_at = now() WHERE id = $1`,
+        [r.id, act === 'adjust' ? 'adjusted' : 'approved', act === 'adjust' ? amt : null, reply, me.id]);
+      await giveRow(c, me, kid, amt, '필요해요 카드', r.reason, me.game_date, r.id);
+      await notify(c, kid.id, 'allow_req', act === 'adjust' ? `${ga(nm(me))} ${amt.toLocaleString()}원만 준대요` : `${ga(nm(me))} 필요해요 카드를 들어줬어요`, '받으면 기입장에 적어요', 'ledger', me.game_date);
+    }
+    await mission(c, me.family_id, 'reply');
+    return { ok: true };
+  });
+}
+async function areqCancel(uid, _b, id) {
+  return tx(async (c) => {
+    const me = await ctx(c, uid); needRole(me, 'kid');
+    const r = await q1(c, `UPDATE allowance_requests SET status = 'canceled' WHERE id = $1 AND kid_id = $2 AND status = 'pending' RETURNING id`, [id, me.id]);
+    if (!r) bad('취소할 수 없는 카드예요');
+    return { ok: true };
+  });
+}
+// 보호자: "용돈 줬어요" 기록 (돈은 실제로 직접 주고, 앱에는 기록만)
+async function giveCreate(uid, b) {
+  return tx(async (c) => {
+    const me = await ctx(c, uid); needRole(me, 'parent');
+    const kid = await kidOf(c, me, b.kidId);
+    const amount = int(b.amount, 100, 1000000, '금액');
+    const source = str(b.source, 20) || '용돈';
+    await giveRow(c, me, kid, amount, source, str(b.memo, 60), me.game_date);
+    await notify(c, kid.id, 'give', `${ga(nm(me))} ${source} ${amount.toLocaleString()}원을 줬대요`, '받았으면 기입장에 적어요', 'ledger', me.game_date);
+    await mission(c, me.family_id, 'give');
+    return { ok: true };
+  });
+}
+async function giveDismiss(uid, _b, id) {
+  return tx(async (c) => {
+    const me = await ctx(c, uid); needRole(me, 'kid');
+    const g = await q1(c, 'UPDATE allowance_gives SET recorded_at = now() WHERE id = $1 AND kid_id = $2 AND recorded_at IS NULL RETURNING parent_id, amount', [id, me.id]);
+    if (!g) bad('이미 정리된 카드예요');
+    await notify(c, g.parent_id, 'give', `${ga(me.nickname)} 용돈 ${g.amount.toLocaleString()}원을 아직 못 받았대요`, null, 'ledger', me.game_date);
+    return { ok: true };
   });
 }
 
@@ -456,7 +595,7 @@ async function finishSign(c, ct, gd, signer) {
   const next = nextDow(gd, ct.pay_dow);
   const r = await q1(c, `UPDATE contracts SET status='signed', kid_signed_at=COALESCE(kid_signed_at, now()), parent_signed_at=COALESCE(parent_signed_at, now()), next_pay_date=$2
     WHERE id=$1 RETURNING *`, [ct.id, next]);
-  await notify(c, ct.kid_id, 'contract', '용돈 계약 완료!', `${next.slice(5).replace('-', '/')}부터 자동으로 용돈이 들어와요`, 'contract', gd);
+  await notify(c, ct.kid_id, 'contract', '용돈 계약 완료!', `${next.slice(5).replace('-', '/')}부터 용돈날마다 알려줄게요`, 'contract', gd);
   await mission(c, ct.family_id, 'contract');
   if (signer?.is_bot) r.autoSignedBy = nm(signer);
   return r;
@@ -501,13 +640,10 @@ async function checkGoal(c, g, gd) {
   return exp;
 }
 async function approveGoal(c, g, parent, help, gd) {
-  help = Math.min(help, Math.floor(g.target / 2));
-  if (help > 0) {
-    await move(c, parent.id, -help, 'goal_help', `${g.name} 지원`, gd, { cp: g.kid_id, refTable: 'goals', refId: g.id, lowMsg: '보호자 지갑 잔액이 부족해요' });
-    await c.query(`INSERT INTO goal_deposits (goal_id, user_id, amount, kind, game_date) VALUES ($1,$2,$3,'help',$4)`, [g.id, parent.id, help, gd]);
-  }
+  help = Math.min(help, Math.floor(g.target / 2)); // 보태줄게: 약속 기록 (돈이 오가지 않아요)
+  if (help > 0) await c.query(`INSERT INTO goal_deposits (goal_id, user_id, amount, kind, game_date) VALUES ($1,$2,$3,'help',$4)`, [g.id, parent.id, help, gd]);
   const ng = await q1(c, `UPDATE goals SET status='active', help_amount=$2 WHERE id=$1 RETURNING *`, [g.id, help]);
-  await notify(c, g.kid_id, 'goal', `${ga(nm(parent))} '${g.name}' 모으기를 승인했어요`, help ? `${help.toLocaleString()}원을 지원해 줬어요` : '이제 모으기를 시작해요', 'moa', gd);
+  await notify(c, g.kid_id, 'goal', `${ga(nm(parent))} '${g.name}' 모으기를 승인했어요`, help ? `${help.toLocaleString()}원을 보태준대요` : '이제 모으기를 시작해요', 'moa', gd);
   await checkGoal(c, ng, gd);
   return ng;
 }
@@ -531,7 +667,7 @@ async function createGoal(uid, b) {
       const ng = await approveGoal(c, g, ps[0], help, me.game_date);
       return { ...ng, autoApprovedBy: nm(ps[0]) };
     }
-    await notifyParents(c, me.family_id, 'goal_req', `${ga(me.nickname)} '${name}' 모으기를 요청했어요`, `목표 ${target.toLocaleString()}원 · 지원 요청 ${help.toLocaleString()}원`, 'moa', me.game_date);
+    await notifyParents(c, me.family_id, 'goal_req', `${ga(me.nickname)} '${name}' 모으기를 요청했어요`, `목표 ${target.toLocaleString()}원 · 보태줘 ${help.toLocaleString()}원`, 'moa', me.game_date);
     return g;
   });
 }
@@ -559,17 +695,14 @@ async function goalReject(uid, b, id) {
 async function goalDeposit(uid, b, id) {
   return tx(async (c) => {
     const me = await ctx(c, uid); needRole(me, 'kid');
-    const g = await lockGoal(c, me, id); if (g.status !== 'active') bad('진행 중인 모으기가 아니에요');
-    const amount = int(b.amount, 1, 2000000, '금액');
-    const left = g.target - g.saved - g.help_amount;
-    const amt = Math.min(amount, left);
-    const bal = await move(c, me.id, -amt, 'goal_deposit', `${g.name} 모으기`, me.game_date, { refTable: 'goals', refId: g.id });
-    await c.query(`INSERT INTO goal_deposits (goal_id, user_id, amount, kind, game_date) VALUES ($1,$2,$3,'own',$4)`, [g.id, me.id, amt, me.game_date]);
-    const ng = await q1(c, 'UPDATE goals SET saved = saved + $2 WHERE id = $1 RETURNING *', [g.id, amt]);
+    const g = await lockGoal(c, me, id); if (g.kid_id !== me.id) bad('내 모으기가 아니에요');
+    const r = await saveToGoal(c, me, g, int(b.amount, 1, 2000000, '금액'), me.game_date);
+    await c.query(`INSERT INTO ledger_entries (kid_id, kind, category, item, icon, amount, mood, memo, goal_id, entry_date) VALUES ($1,'save','저금',$2,$3,$4,$5,$6,$7,$8)`,
+      [me.id, g.name, g.icon, r.amt, L_MOODS.includes(b.mood) ? b.mood : null, str(b.memo, 60) || null, g.id, me.game_date]);
     const exp = await addExp(c, me, 5, 'goal', me.game_date);
-    await rankPt(c, me, 'goal');
-    const done = await checkGoal(c, ng, me.game_date);
-    return { goal: { ...ng, status: done ? 'success' : ng.status }, balance: bal, deposited: amt, exp: done || exp, success: !!done };
+    await rankPt(c, me, 'ledger');
+    await mission(c, me.family_id, 'ledger');
+    return { goal: r.goal, deposited: r.amt, exp: r.done || exp, success: !!r.done };
   });
 }
 async function goalCheer(uid, b, id) {
@@ -589,32 +722,22 @@ async function cheerRead(uid, _b, id) {
     return { ok: true };
   });
 }
-async function refundGoal(c, g, gd, label) {
-  if (g.saved > 0) await move(c, g.kid_id, g.saved, 'goal_refund', `${g.name} ${label}`, gd, { refTable: 'goals', refId: g.id });
-  for (const h of await qa(c, `SELECT user_id, sum(amount)::int a FROM goal_deposits WHERE goal_id = $1 AND kind = 'help' GROUP BY user_id`, [g.id])) {
-    if (h.a > 0) await move(c, h.user_id, h.a, 'goal_help_refund', `${g.name} 지원금 반환`, gd, { cp: g.kid_id, refTable: 'goals', refId: g.id });
-  }
-}
 async function goalAbandon(uid, _b, id) {
   return tx(async (c) => {
     const me = await ctx(c, uid); needRole(me, 'kid');
     const g = await lockGoal(c, me, id); if (!['active', 'requested'].includes(g.status)) bad('그만둘 수 없는 상태예요');
-    await refundGoal(c, g, me.game_date, '그만두기 반환');
     await c.query(`UPDATE goals SET status='abandoned' WHERE id=$1`, [g.id]);
-    return { ok: true, refunded: g.saved };
+    return { ok: true, saved: g.saved };
   });
 }
 async function goalBuy(uid, _b, id) {
   return tx(async (c) => {
     const me = await ctx(c, uid); needRole(me, 'kid');
     const g = await lockGoal(c, me, id); if (g.status !== 'success') bad('성공한 모으기만 살 수 있어요');
-    if (g.product_id) {
-      await c.query(`INSERT INTO purchases (kid_id, product_id, price, category, need_want, place, game_date) VALUES ($1,$2,$3,$4,'want',$5,$6)`,
-        [me.id, g.product_id, g.target, g.category.slice(0, 10), `모으기 · ${g.name}`.slice(0, 30), me.game_date]);
-    }
     await c.query(`UPDATE goals SET status='purchased' WHERE id=$1`, [g.id]);
-    await c.query(`INSERT INTO transactions (wallet_id, type, amount, balance_after, ref_table, ref_id, memo, game_date)
-      SELECT w.id, 'goal_purchase', 0, w.balance, 'goals', $2, $3, $4 FROM wallets w WHERE w.owner_id = $1`, [me.id, g.id, `${g.name} 구매 (모은 돈 ${g.target.toLocaleString()}원)`.slice(0, 60), me.game_date]);
+    // 모은 돈으로 산 것 → 기입장 '썼어요'에 따로 표시 (주간 소비 합계에는 안 넣어요)
+    await c.query(`INSERT INTO ledger_entries (kid_id, kind, category, item, icon, amount, need_want, goal_id, from_goal, entry_date) VALUES ($1,'spend',$2,$3,$4,$5,'want',$6,true,$7)`,
+      [me.id, g.category.slice(0, 10), g.name, g.icon, g.saved + g.help_amount, g.id, me.game_date]);
     await notifyParents(c, me.family_id, 'goal', `${ga(me.nickname)} 모은 돈으로 '${g.name}'${pp(g.name, '을', '를')} 샀어요`, null, 'moa', me.game_date);
     return { ok: true };
   });
@@ -741,7 +864,7 @@ async function stockSell(uid, b) {
   });
 }
 
-// 보호자: 주식 탐정 허락 + 모의투자금 충전 (보호자 핀머니는 빠지지 않아요)
+// 보호자: 주식 탐정 허락 + 모의투자금 충전 (연습용 가짜 돈)
 async function stockCharge(uid, b) {
   return tx(async (c) => {
     const me = await ctx(c, uid); needRole(me, 'parent');
@@ -811,7 +934,7 @@ async function stockAsk(uid, b) {
 // 이번 주에 소비가 없고 지난주 일기를 안 썼으면 지난주를 대상으로
 async function diaryWeek(c, kidId, gd) {
   const cur = monday(gd), prev = addDays(cur, -7);
-  const n = async (ws) => (await q1(c, 'SELECT count(*)::int n FROM purchases WHERE kid_id = $1 AND game_date BETWEEN $2 AND $3', [kidId, ws, addDays(ws, 6)])).n;
+  const n = async (ws) => (await q1(c, 'SELECT count(*)::int n FROM ledger_entries WHERE kid_id = $1 AND entry_date BETWEEN $2 AND $3', [kidId, ws, addDays(ws, 6)])).n;
   if (await n(cur)) return cur;
   const wrote = await q1(c, `SELECT 1 FROM diaries WHERE kid_id = $1 AND type = 'spend' AND period_start = $2`, [kidId, prev]);
   return !wrote && await n(prev) ? prev : cur;
@@ -823,32 +946,34 @@ async function diaryState(uid, qs) {
     const kid = me.role === 'kid' ? me : await member(c, me, qs.get('kid'));
     needRole(kid, 'kid');
     const ws = await diaryWeek(c, kid.id, me.game_date), we = addDays(ws, 6);
-    const items = await qa(c, `SELECT p.id, p.price, p.category, p.need_want, p.game_date, pr.name, pr.image FROM purchases p JOIN products pr ON pr.id = p.product_id
-      WHERE p.kid_id = $1 AND p.game_date BETWEEN $2 AND $3 ORDER BY p.game_date, p.created_at`, [kid.id, ws, we]);
+    const items = await qa(c, `SELECT id, amount AS price, category, need_want, entry_date AS game_date, item AS name, icon AS image, mood, memo
+      FROM ledger_entries WHERE kid_id = $1 AND kind = 'spend' AND NOT from_goal AND entry_date BETWEEN $2 AND $3 ORDER BY entry_date, created_at`, [kid.id, ws, we]);
+    const sum = await q1(c, `SELECT ${sumSql} FROM ledger_entries WHERE kid_id = $1 AND entry_date BETWEEN $2 AND $3`, [kid.id, ws, we]);
     const list = await qa(c, `SELECT d.*, (SELECT json_agg(json_build_object('emoji', r.emoji, 'comment', r.comment, 'from', COALESCE(u.call_name, u.nickname)))
         FROM diary_reactions r JOIN users u ON u.id = r.parent_id WHERE r.diary_id = d.id) AS reactions
       FROM diaries d WHERE d.kid_id = $1 ORDER BY d.period_start DESC, d.created_at DESC LIMIT 20`, [kid.id]);
-    return { weekStart: ws, weekEnd: we, items, written: list.some((d) => d.type === 'spend' && d.period_start === ws), diaries: list };
+    return { weekStart: ws, weekEnd: we, items, sum, written: list.some((d) => d.type === 'spend' && d.period_start === ws), diaries: list };
   } finally { c.release(); }
 }
 async function diaryWrite(uid, b) {
   return tx(async (c) => {
     const me = await ctx(c, uid); needRole(me, 'kid');
     const ws = await diaryWeek(c, me.id, me.game_date);
-    const items = await qa(c, `SELECT p.price, p.category, p.need_want, pr.name FROM purchases p JOIN products pr ON pr.id = p.product_id
-      WHERE p.kid_id = $1 AND p.game_date BETWEEN $2 AND $3`, [me.id, ws, addDays(ws, 6)]);
+    const items = await qa(c, `SELECT amount AS price, category, need_want, item AS name FROM ledger_entries
+      WHERE kid_id = $1 AND kind = 'spend' AND NOT from_goal AND entry_date BETWEEN $2 AND $3`, [me.id, ws, addDays(ws, 6)]);
+    const sm = await q1(c, `SELECT ${sumSql} FROM ledger_entries WHERE kid_id = $1 AND entry_date BETWEEN $2 AND $3`, [me.id, ws, addDays(ws, 6)]);
     const byCat = {}; let need = 0, want = 0;
     for (const i of items) { byCat[i.category] = (byCat[i.category] || 0) + i.price; i.need_want === 'need' ? need += i.price : want += i.price; }
-    const summary = { total: need + want, count: items.length, byCat, need, want, best: b.best || null };
+    const summary = { total: need + want, count: items.length, byCat, need, want, income: sm.income, save: sm.save, best: b.best ? str(b.best, 30) : null };
     const mood = ['happy', 'worried', 'proud', 'meh'].includes(b.mood) ? b.mood : 'meh';
     const answers = {}; for (const [k, v] of Object.entries(b.answers || {}).slice(0, 5)) answers[str(k, 10)] = str(v, 300);
     let d;
     try {
       d = await q1(c, `INSERT INTO diaries (kid_id, type, period_start, summary, answers, mood) VALUES ($1,'spend',$2,$3,$4,$5) RETURNING *`, [me.id, ws, summary, answers, mood]);
-    } catch (e) { if (e.code === '23505') bad('이번 주 소비일기는 이미 썼어요'); throw e; }
+    } catch (e) { if (e.code === '23505') bad('이번 주 일기는 이미 썼어요'); throw e; }
     const exp = await addExp(c, me, 40, 'diary', me.game_date);
     await rankPt(c, me, 'diary');
-    await notifyParents(c, me.family_id, 'diary', `${ga(me.nickname)} 소비일기를 썼어요`, '읽고 리액션을 남겨주세요', 'kid', me.game_date);
+    await notifyParents(c, me.family_id, 'diary', `${ga(me.nickname)} 주간 일기를 썼어요`, '읽고 리액션을 남겨주세요', 'kid', me.game_date);
     await mission(c, me.family_id, 'diary');
     const ps = await parentsOf(c, me.family_id);
     if (ps.length && !ps.some((p) => !p.is_bot)) {
@@ -880,34 +1005,28 @@ async function timeTravel(uid, b) {
     const events = [];
     for (let i = 1; i <= days; i++) {
       const d = addDays(from, i);
-      // 1) 계약 용돈 자동 지급
-      for (const ct of await qa(c, `SELECT ct.*, u.nickname FROM contracts ct JOIN users u ON u.id = ct.kid_id
+      // 1) 용돈날: 계약한 용돈을 받았는지 기입장에 적도록 알려줘요 (돈은 보호자가 직접 줘요)
+      for (const ct of await qa(c, `SELECT ct.*, u.nickname, u.family_id AS fid FROM contracts ct JOIN users u ON u.id = ct.kid_id
           WHERE ct.family_id = $1 AND ct.status = 'signed' AND ct.auto_send AND ct.next_pay_date <= $2 FOR UPDATE OF ct`, [me.family_id, d])) {
-        const payer = (await qa(c, `SELECT u.* FROM users u JOIN wallets w ON w.owner_id = u.id WHERE u.family_id = $1 AND u.role = 'parent' ORDER BY w.balance DESC LIMIT 1`, [me.family_id]))[0];
+        const payer = (await parentsOf(c, me.family_id))[0];
         if (payer) {
-          try {
-            await c.query('SAVEPOINT pay');
-            await sendAllowance(c, payer, { id: ct.kid_id, family_id: me.family_id }, ct.amount, '계약 용돈 (자동)', d);
-            await c.query('RELEASE SAVEPOINT pay');
-            events.push({ type: 'allowance', date: d, text: `${ct.nickname}에게 계약 용돈 ${ct.amount.toLocaleString()}원 지급`, icon: 'o_money' });
-          } catch (e) {
-            await c.query('ROLLBACK TO SAVEPOINT pay');
-            events.push({ type: 'allowance_fail', date: d, text: '보호자 잔액 부족으로 용돈이 지급되지 못했어요', icon: 'o_siren' });
-          }
+          await giveRow(c, payer, { id: ct.kid_id }, ct.amount, '약속 용돈', '용돈 계약', d);
+          await notify(c, ct.kid_id, 'give', '오늘은 용돈날!', `약속한 용돈 ${ct.amount.toLocaleString()}원을 받았으면 기입장에 적어요`, 'ledger', d);
+          await notifyParents(c, me.family_id, 'give', `오늘은 ${ct.nickname} 용돈날이에요`, `약속한 용돈 ${ct.amount.toLocaleString()}원`, 'ledger', d);
+          events.push({ type: 'allowance', date: d, text: `${ct.nickname} 용돈날 — ${ct.amount.toLocaleString()}원 받기 알림`, icon: 'o_money' });
         }
         await c.query('UPDATE contracts SET next_pay_date = $2 WHERE id = $1', [ct.id, addDays(ct.next_pay_date, CYCLE_DAYS[ct.cycle])]);
       }
       // 2) 기한 지난 모으기 실패 처리
       for (const g of await qa(c, `SELECT * FROM goals WHERE family_id = $1 AND status = 'active' AND end_date < $2 FOR UPDATE`, [me.family_id, d])) {
-        await refundGoal(c, g, d, '실패 반환');
         await c.query(`UPDATE goals SET status = 'fail' WHERE id = $1`, [g.id]);
-        await notify(c, g.kid_id, 'goal', `'${g.name}' 모으기 기간이 끝났어요`, '모은 돈은 내 지갑으로, 지원금은 보호자에게 돌아갔어요', 'moa', d);
-        events.push({ type: 'goal_fail', date: d, text: `'${g.name}' 모으기 기간 종료 — 모은 돈 반환`, icon: 'o_piggy' });
+        await notify(c, g.kid_id, 'goal', `'${g.name}' 모으기 기간이 끝났어요`, '모은 기록은 그대로 남아요. 함께 돌아보기를 해봐요', 'moa', d);
+        events.push({ type: 'goal_fail', date: d, text: `'${g.name}' 모으기 기간 종료`, icon: 'o_piggy' });
       }
       // 3) 월요일: 소비일기 알림
       if (dow(d) === 1) {
-        for (const k of await kidsOf(c, me.family_id)) await notify(c, k.id, 'diary_due', '새로운 한 주! 지난주 소비일기를 써볼까?', '일기를 쓰면 경험치 40을 받아요', 'diary', d);
-        events.push({ type: 'diary', date: d, text: '새로운 주 시작 — 소비일기 알림', icon: 'o_diary' });
+        for (const k of await kidsOf(c, me.family_id)) await notify(c, k.id, 'diary_due', '새로운 한 주! 지난주 일기를 써볼까?', '일기를 쓰면 경험치 40을 받아요', 'diary', d);
+        events.push({ type: 'diary', date: d, text: '새로운 주 시작 — 주간 일기 알림', icon: 'o_diary' });
       }
     }
     // 4) 핀구탐정 결과 공개
@@ -1057,7 +1176,6 @@ async function familyUnlink(uid, b) {
     if (!kid) bad('우리 가족 아이가 아니에요');
     const gd = me.game_date;
     for (const g of await qa(c, `SELECT * FROM goals WHERE kid_id = $1 AND status IN ('requested','active') FOR UPDATE`, [kid.id])) {
-      await refundGoal(c, g, gd, '연결 해제 반환');
       await c.query(`UPDATE goals SET status='abandoned' WHERE id=$1`, [g.id]);
     }
     await c.query(`UPDATE contracts SET status='ended' WHERE kid_id = $1 AND status <> 'ended'`, [kid.id]);
@@ -1065,7 +1183,7 @@ async function familyUnlink(uid, b) {
     const f = await q1(c, 'INSERT INTO families (is_demo, game_date) VALUES (false, $1) RETURNING id', [gd]);
     await c.query('UPDATE users SET family_id = $2, is_owner = true, stock_ok = false WHERE id = $1', [kid.id, f.id]);
     await c.query(`UPDATE goals SET family_id = $2 WHERE kid_id = $1`, [kid.id, f.id]);
-    await notify(c, kid.id, 'link', `${ga(nm(me))} 가족 연결을 해제했어요`, '진행 중이던 모으기의 내 돈은 지갑으로 돌아왔어요', 'family', gd);
+    await notify(c, kid.id, 'link', `${ga(nm(me))} 가족 연결을 해제했어요`, '진행 중이던 모으기는 끝났어요. 기입장 기록은 그대로 남아요', 'family', gd);
     return { ok: true };
   });
 }
@@ -1111,8 +1229,9 @@ async function report(uid, qs) {
     const me = await ctx(c, uid);
     const kid = me.role === 'kid' ? me : await member(c, me, qs.get('kid'));
     needRole(kid, 'kid');
-    const cats = await qa(c, `SELECT category, sum(price)::int amount, count(*)::int n FROM purchases WHERE kid_id = $1 GROUP BY category ORDER BY 2 DESC`, [kid.id]);
-    const nw = await q1(c, `SELECT COALESCE(sum(price) FILTER (WHERE need_want='need'),0)::int need, COALESCE(sum(price) FILTER (WHERE need_want='want'),0)::int want FROM purchases WHERE kid_id = $1`, [kid.id]);
+    const SP = `kid_id = $1 AND kind = 'spend' AND NOT from_goal`;
+    const cats = await qa(c, `SELECT category, sum(amount)::int amount, count(*)::int n FROM ledger_entries WHERE ${SP} GROUP BY category ORDER BY 2 DESC`, [kid.id]);
+    const nw = await q1(c, `SELECT COALESCE(sum(amount) FILTER (WHERE need_want='need'),0)::int need, COALESCE(sum(amount) FILTER (WHERE need_want='want'),0)::int want FROM ledger_entries WHERE ${SP}`, [kid.id]);
     const quiz = await q1(c, `SELECT count(DISTINCT quiz_id)::int tried, count(DISTINCT quiz_id) FILTER (WHERE correct)::int correct, count(*)::int answers,
       count(*) FILTER (WHERE correct)::int right_answers FROM quiz_answers WHERE user_id = $1 AND NOT retry`, [kid.id]);
     const goals = await q1(c, `SELECT count(*)::int total, count(*) FILTER (WHERE status IN ('success','purchased'))::int success, count(*) FILTER (WHERE status='active')::int active,
@@ -1122,14 +1241,17 @@ async function report(uid, qs) {
     // 아직 안 판 주식은 지금 가격으로 평가해야 손익이 맞아요
     for (const h of await qa(c, `SELECT h.qty, co.* FROM stock_holdings h JOIN companies co ON co.id = h.company_id WHERE h.user_id = $1 AND h.qty > 0`, [kid.id])) pnl.v += h.qty * await priceOf(c, kid.id, h);
     const diaries = (await q1(c, `SELECT count(*)::int n FROM diaries WHERE kid_id = $1`, [kid.id])).n;
-    const income = await q1(c, `SELECT COALESCE(sum(t.amount) FILTER (WHERE t.amount > 0 AND t.type <> 'start_bonus'),0)::int income FROM transactions t JOIN wallets w ON w.id = t.wallet_id WHERE w.owner_id = $1`, [kid.id]);
+    const all = await q1(c, `SELECT ${sumSql} FROM ledger_entries WHERE kid_id = $1`, [kid.id]);
+    const rec = await q1(c, `SELECT count(DISTINCT entry_date)::int days28, count(*) FILTER (WHERE photo_id IS NOT NULL)::int photos, count(*) FILTER (WHERE memo IS NOT NULL OR mood IS NOT NULL)::int feel
+      FROM ledger_entries WHERE kid_id = $1 AND entry_date > $2::date - 28`, [kid.id, me.game_date]);
+    const moods = await qa(c, `SELECT mood, count(*)::int n FROM ledger_entries WHERE kid_id = $1 AND mood IS NOT NULL GROUP BY 1 ORDER BY 2 DESC`, [kid.id]);
     const exp = await qa(c, `SELECT source, sum(amount)::int v FROM exp_events WHERE user_id = $1 GROUP BY source`, [kid.id]);
-    const top = await qa(c, `SELECT p.name, p.image icon, count(*)::int n, sum(pu.price)::int amount FROM purchases pu JOIN products p ON p.id = pu.product_id WHERE pu.kid_id = $1 GROUP BY p.name, p.image ORDER BY 3 DESC, 4 DESC LIMIT 5`, [kid.id]);
-    const weeks = await qa(c, `SELECT to_char(date_trunc('week', game_date), 'YYYY-MM-DD') wk, sum(price)::int amount FROM purchases WHERE kid_id = $1 AND game_date > $2::date - 35 GROUP BY 1 ORDER BY 1`, [kid.id, me.game_date]);
+    const top = await qa(c, `SELECT item AS name, max(icon) icon, count(*)::int n, sum(amount)::int amount FROM ledger_entries WHERE ${SP} GROUP BY item ORDER BY 3 DESC, 4 DESC LIMIT 5`, [kid.id]);
+    const weeks = await qa(c, `SELECT to_char(date_trunc('week', entry_date), 'YYYY-MM-DD') wk, sum(amount)::int amount FROM ledger_entries WHERE ${SP} AND entry_date > $2::date - 35 GROUP BY 1 ORDER BY 1`, [kid.id, me.game_date]);
     const qcat = await qa(c, `SELECT q.category, count(*)::int n, count(*) FILTER (WHERE a.correct)::int ok FROM quiz_answers a JOIN quizzes q ON q.id = a.quiz_id WHERE a.user_id = $1 AND NOT a.retry GROUP BY 1 ORDER BY 2 DESC`, [kid.id]);
     const qdays = (await qa(c, `SELECT DISTINCT game_date::text d FROM quiz_answers WHERE user_id = $1 AND NOT retry AND game_date > $2::date - 7`, [kid.id, me.game_date])).map((r) => r.d);
     return { kid: { id: kid.id, nickname: kid.nickname, avatar: kid.avatar, level: kid.level, title: kid.title }, gameDate: me.game_date,
-      spend: { cats, ...nw, total: nw.need + nw.want, top, weeks }, quiz: { ...quiz, cats: qcat, days: qdays }, goals, stock: { ...stock, pnl: pnl.v }, diaries, income: income.income, exp };
+      spend: { cats, ...nw, total: nw.need + nw.want, top, weeks }, quiz: { ...quiz, cats: qcat, days: qdays }, goals, stock: { ...stock, pnl: pnl.v }, diaries, income: all.income, save: all.save, record: { ...rec, total: all.n, streak: await streakOf(c, kid.id, me.game_date) }, moods, exp };
   } finally { c.release(); }
 }
 async function itemList(uid) {
@@ -1162,12 +1284,18 @@ export const routes = [
   ['GET', '/api/me', (u) => getMe(u)],
   ['POST', '/api/me', (u, b) => updateMe(u, b)],
   ['GET', '/api/products', () => products()],
-  ['POST', '/api/buy', (u, b) => buy(u, b)],
-  ['GET', '/api/tx', (u, b, qs) => txList(u, qs)],
-  ['GET', '/api/purchases', (u, b, qs) => purchaseList(u, qs)],
-  ['POST', '/api/purchases/:id/react', (u, b, qs, id) => react(u, b, id)],
-  ['POST', '/api/allowance', (u, b) => allowance(u, b)],
-  ['POST', '/api/allowance/request', (u, b) => allowanceRequest(u, b)],
+  ['GET', '/api/ledger', (u, b, qs) => ledgerList(u, qs)],
+  ['POST', '/api/ledger', (u, b) => ledgerCreate(u, b)],
+  ['POST', '/api/ledger/:id/delete', (u, b, qs, id) => ledgerDelete(u, b, id)],
+  ['POST', '/api/ledger/:id/react', (u, b, qs, id) => ledgerReact(u, b, id)],
+  ['POST', '/api/ledger/photo', (u, b) => photoUpload(u, b)],
+  ['GET', '/api/ledger/photo/:id', (u, b, qs, id) => photoGet(u, id)],
+  ['GET', '/api/requests', (u, b, qs) => areqList(u, qs)],
+  ['POST', '/api/requests', (u, b) => areqCreate(u, b)],
+  ['POST', '/api/requests/:id/decide', (u, b, qs, id) => areqDecide(u, b, id)],
+  ['POST', '/api/requests/:id/cancel', (u, b, qs, id) => areqCancel(u, b, id)],
+  ['POST', '/api/gives', (u, b) => giveCreate(u, b)],
+  ['POST', '/api/gives/:id/dismiss', (u, b, qs, id) => giveDismiss(u, b, id)],
   ['GET', '/api/contract', (u, b, qs) => getContract(u, qs)],
   ['POST', '/api/contract', (u, b) => saveContract(u, b)],
   ['POST', '/api/contract/sign', (u) => signContract(u)],

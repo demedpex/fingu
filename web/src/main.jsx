@@ -14,8 +14,9 @@ import { sharedPages, Warp } from './pages/shared';
 import { kidPages } from './pages/kid';
 import { rankPages } from './pages/rank';
 import { parentPages } from './pages/parent';
+import { ledgerPages } from './pages/ledger';
 
-register({ ...sharedPages, ...kidPages, ...parentPages, ...rankPages });
+register({ ...sharedPages, ...kidPages, ...parentPages, ...rankPages, ...ledgerPages });
 setToastFn(toast);
 setCloseOverlays(() => { const s = uiStore.get(); if (s.cele || s.warp) return true; return closeSheet(); });
 setAuthLost(() => go('splash', {}, 'root'));

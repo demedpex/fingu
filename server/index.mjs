@@ -73,7 +73,7 @@ export async function handler(req, res) {
         if (r.m !== req.method) continue;
         const m = path.match(r.re);
         if (!m) continue;
-        const body = req.method === 'POST' ? await readBody(req) : {};
+        const body = req.method === 'POST' ? await readBody(req, path === '/api/ledger/photo' ? 1e6 : 1e5) : {};
         return json(res, 200, await r.h(req.headers['x-user'], body, url.searchParams, m[1]));
       }
       return json(res, 404, { error: '없는 API' });

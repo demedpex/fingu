@@ -19,6 +19,7 @@ const SV = {
   bksp: <><path d="M9 5h10a2 2 0 012 2v10a2 2 0 01-2 2H9l-6-7z" /><path d="M12.5 9.5l5 5M17.5 9.5l-5 5" /></>,
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" />,
+  camera: <><path d="M4 8.5a2 2 0 012-2h1.6l1.4-2h6l1.4 2H18a2 2 0 012 2V17a2 2 0 01-2 2H6a2 2 0 01-2-2z" /><circle cx="12" cy="12.5" r="3.3" /></>,
 };
 const SVF = {
   up: <path d="M12 4.5c.5 0 .9.2 1.2.6l7 10.2c.7 1-.0 2.2-1.2 2.2H5c-1.2 0-1.9-1.3-1.2-2.2l7-10.2c.3-.4.7-.6 1.2-.6z" />,
@@ -28,6 +29,7 @@ const SVF = {
   stock: <path d="M4 20h16v2H4zM5 12h3v7H5zm5.5-5h3v12h-3zM16 9h3v10h-3z" />,
   quiz: <path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 16h-2v-2h2zm2.1-7.7l-.9.9c-.7.8-1.2 1.3-1.2 2.8h-2v-.5c0-1.1.4-2.1 1.2-2.8l1.2-1.3A2 2 0 0012 6a2 2 0 00-2 2H8a4 4 0 118 0c0 .9-.4 1.7-.9 2.3z" />,
   more: <><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></>,
+  ledger: <path d="M6 2h11a2 2 0 012 2v16a2 2 0 01-2 2H6a2 2 0 01-2-2V4a2 2 0 012-2zm2 5v2h8V7zm0 4v2h8v-2zm0 4v2h5v-2zM2.5 5h2v2h-2zm0 5h2v2h-2zm0 5h2v2h-2z" />,
   report: <path d="M6 2h9l5 5v14a1 1 0 01-1 1H6a1 1 0 01-1-1V3a1 1 0 011-1zm2 10v6h2v-6zm3.5-3v9h2V9zM15 14v4h2v-4z" />,
 };
 export function Ico({ n, size }) {
@@ -78,8 +80,8 @@ export function TopBar({ title, dark }) {
 }
 
 const TABS = {
-  kid: [['홈', 'home', 'k_home'], ['모으기', 'moa', 'k_moa'], ['주식', 'stock', 'k_stock'], ['퀴즈', 'quiz', 'k_quiz'], ['더보기', 'more', 'k_more']],
-  parent: [['홈', 'home', 'p_home'], ['모으기', 'moa', 'p_moa'], ['레포트', 'report', 'p_report'], ['더보기', 'more', 'p_more']],
+  kid: [['홈', 'home', 'k_home'], ['기입장', 'ledger', 'k_ledger'], ['퀴즈', 'quiz', 'k_quiz'], ['주식', 'stock', 'k_stock'], ['더보기', 'more', 'k_more']],
+  parent: [['홈', 'home', 'p_home'], ['기입장', 'ledger', 'p_ledger'], ['레포트', 'report', 'p_report'], ['더보기', 'more', 'p_more']],
 };
 let lastInd = null;
 export function TabBar({ on }) {
@@ -208,7 +210,7 @@ export function LvProgress({ L, reward = true }) {
       {reward && (r
         ? <div className="lvp-r"><Img n={r.asset} /><span><b>Lv.{r.level}</b>{pp(r.level, '이', '가')} 되면 <b>{r.name}</b> 아이템을 받아요!</span></div>
         : <div className="lvp-r none"><span>모든 아이템을 다 모았어요! 멋져요</span></div>)}
-      {reward && <div className="lvp-h">퀴즈 · 저금 · 소비일기로 경험치를 모아 레벨을 올려요</div>}
+      {reward && <div className="lvp-h">기입장 · 퀴즈 · 주간 일기로 경험치를 모아 레벨을 올려요</div>}
     </div>
   );
 }

@@ -509,12 +509,14 @@ export async function mediaGet(id) {
 const RU = `(SELECT u.* FROM users u JOIN families f ON f.id = u.family_id WHERE NOT u.is_bot AND (NOT $1::bool OR NOT f.is_demo))`;
 const DAY = (col) => `(${col} AT TIME ZONE 'Asia/Seoul')::date`;
 const TODAY = `(now() AT TIME ZONE 'Asia/Seoul')::date`;
-// 활동 기록: 접속·퀴즈·결제·일기·경험치·지갑 거래
+// 활동 기록: 접속·퀴즈·기입장·일기·경험치·필요해요 카드
 const ACT = `(SELECT user_id AS uid, created_at AS t FROM exp_events
   UNION ALL SELECT user_id, created_at FROM quiz_answers
-  UNION ALL SELECT kid_id, created_at FROM purchases
+  UNION ALL SELECT kid_id, created_at FROM ledger_entries
   UNION ALL SELECT kid_id, created_at FROM diaries
-  UNION ALL SELECT w.owner_id, t.created_at FROM transactions t JOIN wallets w ON w.id = t.wallet_id WHERE t.type NOT IN ('start_bonus')
+  UNION ALL SELECT kid_id, created_at FROM allowance_requests
+  UNION ALL SELECT decided_by, decided_at FROM allowance_requests WHERE decided_by IS NOT NULL
+  UNION ALL SELECT parent_id, created_at FROM allowance_gives
   UNION ALL SELECT id, last_seen_at FROM users WHERE last_seen_at IS NOT NULL)`;
 const pct = (a, b) => (b ? Math.round((1000 * a) / b) / 10 : null);
 const statArgs = (qs) => [qs.get('demo') === '0' ? false : true, intIn(qs.get('days'), 7, 180, 14)]; // [체험 가족 제외, 기간]
@@ -554,7 +556,8 @@ async function overview(a, qs) {
         (SELECT count(*) FROM quiz_answers x JOIN ${RU} u ON u.id = x.user_id WHERE NOT x.retry AND ${DAY('x.created_at')} = d)::int qa
       FROM generate_series(${TODAY} - ($2::int - 1), ${TODAY}, interval '1 day') d ORDER BY d`, [ex, days]);
     const nw = await q1(c, `SELECT count(*) FILTER (WHERE p.need_want = 'need')::int need, count(*) FILTER (WHERE p.need_want = 'want')::int want
-      FROM purchases p JOIN ${RU} u ON u.id = p.kid_id WHERE ${DAY('p.created_at')} > ${TODAY} - $2::int`, [ex, days]);
+      FROM ledger_entries p JOIN ${RU} u ON u.id = p.kid_id WHERE p.kind = 'spend' AND NOT p.from_goal AND ${DAY('p.created_at')} > ${TODAY} - $2::int`, [ex, days]);
+    const led = await q1(c, `SELECT count(*)::int n, count(DISTINCT p.kid_id)::int kids FROM ledger_entries p JOIN ${RU} u ON u.id = p.kid_id WHERE ${DAY('p.created_at')} > ${TODAY} - $2::int`, [ex, days]);
     const goals = await q1(c, `SELECT count(*) FILTER (WHERE g.status IN ('success', 'purchased'))::int ok, count(*) FILTER (WHERE g.status IN ('success', 'purchased', 'fail', 'abandoned'))::int done
       FROM goals g JOIN ${RU} u ON u.id = g.kid_id`, [ex]);
     const det = await q1(c, `SELECT count(*) FILTER (WHERE u.stock_ok)::int allowed, count(*)::int kids,
@@ -576,7 +579,7 @@ async function overview(a, qs) {
         today: act.today, yday: act.yday, wau: act.wau, wauPrev: act.wau_prev,
         linkRate: pct(link.linked, link.kids), quizRate: pct(pok, pn), quizPrev: pct(quiz.pok, quiz.pn), quizN: pn,
       },
-      daily, needWant: nw, goalRate: pct(goals.ok, goals.done), goalsDone: goals.done,
+      daily, needWant: nw, ledger: { ...led, kidRate: pct(led.kids, tot.kids) }, goalRate: pct(goals.ok, goals.done), goalsDone: goals.done,
       detective: { allowRate: pct(det.allowed, det.kids), hitRate: pct(det.hit, det.judged), judged: det.judged },
       live: ls && { id: ls.id, title: ls.title, month: ls.month, ageBand: ls.age_band, tiles: prog, players: Math.max(0, ...prog.map((t) => t.done)) },
       todo: { ...sets, low },
@@ -640,6 +643,8 @@ async function userStats(a, qs) {
     const levels = await qa(c, `SELECT least(level, 6) AS k, count(*)::int n FROM ${RU} u WHERE role = 'kid' GROUP BY 1 ORDER BY 1`, [ex]);
     const funnel = await q1(c, `SELECT count(*)::int joined,
         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM users p WHERE p.family_id = u.family_id AND p.role = 'parent' AND NOT p.is_bot))::int linked,
+        count(*) FILTER (WHERE EXISTS (SELECT 1 FROM ledger_entries l WHERE l.kid_id = u.id))::int ledger,
+        count(*) FILTER (WHERE (SELECT count(DISTINCT l.entry_date) FROM ledger_entries l WHERE l.kid_id = u.id) >= 7)::int ledger7,
         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM contracts k WHERE k.kid_id = u.id AND k.status = 'signed'))::int contract,
         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM quiz_answers x WHERE x.user_id = u.id))::int quiz,
         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM goals g WHERE g.kid_id = u.id AND g.status NOT IN ('requested', 'rejected')))::int goal,
@@ -664,14 +669,26 @@ async function learnStats(a, qs) {
   const c = await pool.connect();
   try {
     const win = `${DAY('p.created_at')} > ${TODAY} - $2::int`;
-    const buy = await q1(c, `SELECT count(*)::int n, count(*) FILTER (WHERE p.need_want = 'need')::int need, round(avg(p.price))::int avg, count(DISTINCT p.kid_id)::int kids
-      FROM purchases p JOIN ${RU} u ON u.id = p.kid_id WHERE ${win}`, [ex, days]);
+    const SP = `p.kind = 'spend' AND NOT p.from_goal`;
+    // 용돈기입장: 아이가 직접 적은 기록 (실제 돈 없음)
+    const led = await q1(c, `SELECT count(*)::int n, count(DISTINCT p.kid_id)::int kids,
+        count(*) FILTER (WHERE p.kind = 'spend')::int spend_n, count(*) FILTER (WHERE p.kind = 'income')::int income_n, count(*) FILTER (WHERE p.kind = 'save')::int save_n,
+        count(*) FILTER (WHERE ${SP} AND p.need_want = 'need')::int need, count(*) FILTER (WHERE ${SP})::int spends,
+        round(avg(p.amount) FILTER (WHERE ${SP}))::int avg,
+        count(*) FILTER (WHERE p.mood IS NOT NULL OR p.memo IS NOT NULL)::int feel, count(*) FILTER (WHERE p.photo_id IS NOT NULL)::int photo
+      FROM ledger_entries p JOIN ${RU} u ON u.id = p.kid_id WHERE ${win}`, [ex, days]);
+    const days7 = await q1(c, `SELECT count(*)::int n FROM (SELECT p.kid_id FROM ledger_entries p JOIN ${RU} u ON u.id = p.kid_id
+      WHERE p.entry_date > (SELECT game_date FROM families WHERE id = u.family_id) - 7 GROUP BY 1 HAVING count(DISTINCT p.entry_date) >= 4) t`, [ex]);
     const diary = await q1(c, `SELECT count(DISTINCT d.kid_id)::int n FROM diaries d JOIN ${RU} u ON u.id = d.kid_id
-      WHERE d.type = 'spend' AND d.created_at > now() - make_interval(days => $2::int) AND EXISTS (SELECT 1 FROM purchases p WHERE p.kid_id = d.kid_id)`, [ex, days]);
-    const cats = await qa(c, `SELECT p.category k, count(*)::int n, sum(p.price)::int amt FROM purchases p JOIN ${RU} u ON u.id = p.kid_id WHERE ${win} GROUP BY 1 ORDER BY 2 DESC LIMIT 8`, [ex, days]);
-    // 앱 안 날짜(game_date) 기준 첫 결제 후 주차별 '꼭 필요한 물건' 비율 — 교육 효과
-    const weeks = await qa(c, `WITH p AS (SELECT p.*, min(p.game_date) OVER (PARTITION BY p.kid_id) AS f FROM purchases p JOIN ${RU} u ON u.id = p.kid_id)
-      SELECT least((game_date - f) / 7 + 1, 8) AS w, count(*)::int n, count(*) FILTER (WHERE need_want = 'need')::int need FROM p GROUP BY 1 ORDER BY 1`, [ex]);
+      WHERE d.type = 'spend' AND d.created_at > now() - make_interval(days => $2::int) AND EXISTS (SELECT 1 FROM ledger_entries p WHERE p.kid_id = d.kid_id)`, [ex, days]);
+    const cats = await qa(c, `SELECT p.category k, count(*)::int n, sum(p.amount)::int amt FROM ledger_entries p JOIN ${RU} u ON u.id = p.kid_id WHERE ${SP} AND ${win} GROUP BY 1 ORDER BY 2 DESC LIMIT 8`, [ex, days]);
+    // 앱 안 날짜 기준 첫 기록 후 주차별 '꼭 필요한 것' 비율 — 교육 효과
+    const weeks = await qa(c, `WITH p AS (SELECT p.*, min(p.entry_date) OVER (PARTITION BY p.kid_id) AS f FROM ledger_entries p JOIN ${RU} u ON u.id = p.kid_id WHERE ${SP})
+      SELECT least((entry_date - f) / 7 + 1, 8) AS w, count(*)::int n, count(*) FILTER (WHERE need_want = 'need')::int need FROM p GROUP BY 1 ORDER BY 1`, [ex]);
+    // 필요해요 카드 (용돈 요청)와 보호자 답
+    const reqs = await qa(c, `SELECT r.status k, count(*)::int n FROM allowance_requests r JOIN ${RU} u ON u.id = r.kid_id WHERE r.created_at > now() - make_interval(days => $2::int) GROUP BY 1`, [ex, days]);
+    const rejects = await qa(c, `SELECT r.reject_reason k, count(*)::int n FROM allowance_requests r JOIN ${RU} u ON u.id = r.kid_id WHERE r.status = 'rejected' AND r.reject_reason IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 5`, [ex]);
+    const reqReasons = await qa(c, `SELECT r.reason k, count(*)::int n FROM allowance_requests r JOIN ${RU} u ON u.id = r.kid_id GROUP BY 1 ORDER BY 2 DESC LIMIT 6`, [ex]);
     const goals = await qa(c, `SELECT g.status k, count(*)::int n FROM goals g JOIN ${RU} u ON u.id = g.kid_id GROUP BY 1`, [ex]);
     const gavg = await q1(c, `SELECT round(avg(g.target))::int target, round(avg(g.end_date - g.start_date))::int days FROM goals g JOIN ${RU} u ON u.id = g.kid_id WHERE g.status NOT IN ('requested', 'rejected')`, [ex]);
     const det = await q1(c, `SELECT (SELECT count(DISTINCT m.kid_id)::int FROM mock_requests m JOIN ${RU} v ON v.id = m.kid_id WHERE m.kind = 'start') asked,
@@ -682,12 +699,13 @@ async function learnStats(a, qs) {
       FROM ${RU} u WHERE u.role = 'kid'`, [ex]);
     // 퀴즈를 잘 푸는 아이(첫 시도 70% 이상)와 아닌 아이의 소비 습관 비교
     const link = await qa(c, `WITH qz AS (SELECT x.user_id, avg(x.correct::int) r FROM quiz_answers x JOIN quizzes q ON q.id = x.quiz_id WHERE q.kind <> 'essay' AND x.attempt = 1 GROUP BY 1 HAVING count(*) >= 3),
-      sp AS (SELECT kid_id, avg((need_want = 'need')::int) r, count(*) n FROM purchases GROUP BY 1 HAVING count(*) >= 3)
+      sp AS (SELECT kid_id, avg((need_want = 'need')::int) r, count(*) n FROM ledger_entries WHERE kind = 'spend' AND NOT from_goal GROUP BY 1 HAVING count(*) >= 3)
       SELECT (qz.r >= 0.7) AS good, count(*)::int kids, round(100 * avg(sp.r))::int need FROM qz JOIN sp ON sp.kid_id = qz.user_id JOIN ${RU} u ON u.id = qz.user_id GROUP BY 1`, [ex]);
     const exp = await qa(c, `SELECT e.source k, sum(e.amount)::int n FROM exp_events e JOIN ${RU} u ON u.id = e.user_id WHERE e.created_at > now() - make_interval(days => $2::int) GROUP BY 1 ORDER BY 2 DESC`, [ex, days]);
     return {
       days,
-      buy: { ...buy, needRate: pct(buy.need, buy.n), diaryRate: pct(diary.n, buy.kids) },
+      ledger: { ...led, needRate: pct(led.need, led.spends), feelRate: pct(led.feel, led.n), photoRate: pct(led.photo, led.n), diaryRate: pct(diary.n, led.kids), steady: days7.n },
+      requests: { status: reqs, rejects, reasons: reqReasons },
       cats, weeks: weeks.map((w) => ({ ...w, rate: pct(w.need, w.n) })), goals, goalAvg: gavg,
       detective: { ...det, allowRate: pct(det.allowed, det.kids), hitRate: pct(det.hit, det.judged) },
       quizLink: { good: link.find((r) => r.good) || null, rest: link.find((r) => !r.good) || null }, exp,

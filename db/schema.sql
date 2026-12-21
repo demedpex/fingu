@@ -2,7 +2,7 @@
 -- 핀구 체험판 DB 스키마 (PostgreSQL / Neon)
 -- 원칙
 --  · 인증 없음: users.id(uuid)를 기기(localStorage)에 저장해 식별
---  · 실제 돈 없음: 모든 금액은 가상 머니(핀머니), 원 단위 integer
+--  · 실제 돈 없음: 돈이 오가지 않음. 아이가 용돈기입장에 직접 적는 금액(원 단위 integer)만 기록
 --  · 시간: 실제 시간이 아닌 families.game_date(가상 날짜) 기준
 --  · 모든 사용자는 반드시 하나의 family에 속함 (가입 시 1인 가족 생성 → 연결 시 합류)
 -- ============================================================
@@ -84,32 +84,89 @@ CREATE TABLE IF NOT EXISTS link_requests (
 CREATE UNIQUE INDEX IF NOT EXISTS link_req_pending_uq ON link_requests(requester_id) WHERE status = 'pending';
 
 -- ============================================================
--- 2. 지갑 · 거래  (K-WAL, P-WAL)
+-- 2. 용돈기입장  (K-LED, P-LED) — 실제 돈 없음, 아이가 직접 적는 장부
 -- ============================================================
-CREATE TABLE IF NOT EXISTS wallets (
+DROP TABLE IF EXISTS purchase_reactions, purchases, transactions, wallets;   -- 선불 지갑·마켓 폐지
+
+DO $$ BEGIN
+  CREATE TYPE ledger_kind AS ENUM ('spend', 'income', 'save');
+  CREATE TYPE areq_status AS ENUM ('pending', 'approved', 'adjusted', 'rejected', 'received', 'canceled');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- 물건 사진 (아이가 선택해서 올림 · 가족만 볼 수 있음 · EXIF 제거 후 재인코딩)
+CREATE TABLE IF NOT EXISTS ledger_photos (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_id    uuid NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,  -- 아이: 핀구카드 / 부모: 가족 지갑
-  balance     int NOT NULL DEFAULT 0 CHECK (balance >= 0)                   -- 잔액 부족은 DB에서도 차단
+  kid_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  mime        varchar(20) NOT NULL,
+  data        bytea NOT NULL,
+  size        int NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS transactions (
+-- 용돈 요청 → "필요해요 카드" (정보 전달용, 돈이 오가지 않음)
+CREATE TABLE IF NOT EXISTS allowance_requests (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  wallet_id     uuid NOT NULL REFERENCES wallets(id) ON DELETE CASCADE,
-  type          tx_type NOT NULL,
-  amount        int NOT NULL,                 -- +입금 / -출금
-  balance_after int NOT NULL,
-  counterparty  uuid REFERENCES users(id),    -- 용돈 보낸/받은 상대
-  ref_table     varchar(20),                  -- purchases / goals / trades …
-  ref_id        uuid,
-  memo          varchar(60),
+  kid_id        uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  family_id     uuid NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+  amount        int NOT NULL CHECK (amount > 0),
+  reason        varchar(30) NOT NULL,            -- 제시어 (준비물, 간식 …)
+  memo          varchar(100),
+  need_by       date,
+  status        areq_status NOT NULL DEFAULT 'pending',
+  answer_amount int,                              -- 조금만 줄게(조정)
+  reject_reason varchar(30),
+  reply         varchar(200),
+  decided_by    uuid REFERENCES users(id),
+  decided_at    timestamptz,
   game_date     date NOT NULL,
   created_at    timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS tx_wallet_date_idx ON transactions(wallet_id, game_date DESC);
+CREATE INDEX IF NOT EXISTS areq_kid_idx ON allowance_requests(kid_id, created_at DESC);
 
--- ============================================================
--- 3. 핀구 마켓  (K-WAL-02~05)
--- ============================================================
+-- 보호자가 "용돈 줬어요" 남긴 기록 → 아이 화면에 "받았어? 기입장에 적기" 카드
+CREATE TABLE IF NOT EXISTS allowance_gives (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kid_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  parent_id   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount      int NOT NULL CHECK (amount > 0),
+  source      varchar(20) NOT NULL DEFAULT '용돈',
+  memo        varchar(60),
+  request_id  uuid REFERENCES allowance_requests(id) ON DELETE SET NULL,
+  recorded_at timestamptz,                         -- 아이가 기입장에 적은 시각
+  game_date   date NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ledger_entries (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kid_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind        ledger_kind NOT NULL,
+  category    varchar(10) NOT NULL,             -- 간식 / 문구 / 놀이 … / 용돈 / 저금
+  item        varchar(30) NOT NULL,             -- 제시어 또는 직접 입력
+  icon        varchar(40),                      -- 그림 에셋 키
+  amount      int NOT NULL CHECK (amount > 0 AND amount <= 1000000),
+  need_want   need_want,                        -- spend 만
+  source      varchar(20),                      -- income: 엄마/아빠/할머니/세뱃돈 …
+  mood        varchar(10),                      -- 기분 이모티콘 키
+  memo        varchar(60),                      -- 한 줄 일기
+  tags        text[] NOT NULL DEFAULT '{}',     -- 한 줄 일기 제시어 칩
+  photo_id    uuid REFERENCES ledger_photos(id) ON DELETE SET NULL,
+  goal_id     uuid,                             -- save / 목표로 산 물건
+  give_id     uuid REFERENCES allowance_gives(id) ON DELETE SET NULL,
+  from_goal   boolean NOT NULL DEFAULT false,   -- 모은 돈으로 산 것 (주간 통계에서 따로)
+  entry_date  date NOT NULL,                    -- game_date 기준
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ledger_kid_date_idx ON ledger_entries(kid_id, entry_date DESC);
+
+-- 보호자 리액션 (기록마다 하나)
+CREATE TABLE IF NOT EXISTS ledger_reactions (
+  entry_id    uuid PRIMARY KEY REFERENCES ledger_entries(id) ON DELETE CASCADE,
+  parent_id   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  emoji       varchar(4) NOT NULL
+);
+
+-- 제시어 카탈로그 (예전 마켓 상품 재사용)
 CREATE TABLE IF NOT EXISTS products (
   id        serial PRIMARY KEY,
   name      varchar(30) NOT NULL,
@@ -118,26 +175,6 @@ CREATE TABLE IF NOT EXISTS products (
   image     varchar(40) NOT NULL,
   is_goal   boolean NOT NULL DEFAULT false,   -- 모으기 목표용 고가 상품
   active    boolean NOT NULL DEFAULT true
-);
-
-CREATE TABLE IF NOT EXISTS purchases (
-  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  kid_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  product_id  int NOT NULL REFERENCES products(id),
-  price       int NOT NULL,
-  category    varchar(10) NOT NULL,
-  need_want   need_want NOT NULL,
-  place       varchar(30),                   -- 소비 내역 표시용 (CU 은평점 …)
-  game_date   date NOT NULL,
-  created_at  timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS purchases_kid_date_idx ON purchases(kid_id, game_date DESC);
-
--- 부모 리액션(소비 내역 👍/🤔)
-CREATE TABLE IF NOT EXISTS purchase_reactions (
-  purchase_id uuid PRIMARY KEY REFERENCES purchases(id) ON DELETE CASCADE,
-  parent_id   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  emoji       varchar(4) NOT NULL
 );
 
 -- ============================================================

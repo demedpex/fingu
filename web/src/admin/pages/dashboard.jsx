@@ -55,8 +55,9 @@ function Body({ d, days }) {
           <div className="cap">도시별 도달률 (참여한 아이 중 그 칸을 푼 비율)</div>
         </> : <div className="cempty">발행된 퀴즈판이 없어요</div>}
       </Card>
-      <Card i={4} t={`소비 습관 (${days}일)`} className="span3">
-        <Donut parts={[{ k: '꼭 필요한 물건', v: nw.need, color: C.green }, { k: '갖고 싶은 물건', v: nw.want, color: C.amber }]} size={130} center={n(nw.need + nw.want) + '건'} />
+      <Card i={4} t={`용돈기입장 (${days}일)`} className="span3" right={<small className="mute">기록 {n(d.ledger.n)}건 · {n(d.ledger.kids)}명</small>}>
+        <Donut parts={[{ k: '꼭 필요해서 쓴 것', v: nw.need, color: C.green }, { k: '갖고 싶어서 쓴 것', v: nw.want, color: C.amber }]} size={130} center={n(nw.need + nw.want) + '건'} />
+        <div className="cap">아이가 직접 적은 '썼어요' 기록 기준 · 기록한 아이 {p(d.ledger.kidRate)}</div>
       </Card>
       <Card i={5} t="모으기 · 핀구탐정" className="span4">
         <HBars data={[
