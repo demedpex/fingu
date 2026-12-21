@@ -236,7 +236,7 @@ const LV = { range: 'week', date: null, kind: 'all', sort: '최신순' };
 const LFLT = [['all', '전체'], ['spend', '쓴 돈'], ['income', '받은 돈'], ['save', '모은 돈']];
 const LS = ['최신순', '오래된순', '금액 큰 순'];
 const CC = ['#348BFF', '#FF7A5A', '#BA67EC', '#52C17F', '#FFC21A', '#FFA6FF', '#2EB8B8', '#9AA5B1'];
-export function LedgerBody({ kidId }) {
+export function LedgerBody({ kidId, quick }) {
   const me = useMe(), kidMe = isKid(me);
   const [range, setRange] = useState(LV.range);
   const [date, setDate] = useState(LV.date);
@@ -248,6 +248,7 @@ export function LedgerBody({ kidId }) {
   const gd = d.gameDate, s = d.sum;
   const move = (n) => { haptic(5); setDate(range === 'week' ? addDays(d.from, n * 7) : n < 0 ? addDays(d.from, -1).slice(0, 8) + '01' : addDays(d.to, 1)); };
   const label = range === 'week' ? `${md(d.from)} ~ ${md(d.to)}` : `${+d.from.slice(5, 7)}월`;
+  const pickRange = async () => { const v = await pickSheet('어떻게 모아 볼까?', ['주간 (일주일씩)', '월간 (한 달씩)']); if (v) { setRange(v.startsWith('주') ? 'week' : 'month'); setDate(null); } };
   const cats = d.cats.map((c, i) => ({ ...c, c: CC[i % CC.length] })), spend = s.spend;
   const byDay = [], cnt = (k) => (k === 'all' ? d.entries.length : d.entries.filter((e) => e.kind === k).length);
   let list = kind === 'all' ? d.entries : d.entries.filter((e) => e.kind === kind);
@@ -257,23 +258,32 @@ export function LedgerBody({ kidId }) {
   const sp = d.entries.filter((e) => e.kind === 'spend'), nSpend = sp.length, spent = s.spend + s.goal_spend;
   const need = sp.filter((e) => !e.from_goal && e.need_want === 'need').reduce((t, e) => t + e.amount, 0);
   const want = sp.filter((e) => !e.from_goal && e.need_want !== 'need').reduce((t, e) => t + e.amount, 0);
+  const when = range === 'week' ? '이번 주' : '이번 달';
+  /* 분석(돈 흐름 · 필요/원함 · 어디에 썼는지)은 시트로 숨겨요 */
+  const detail = () => sheet(() => (
+    <><div className="h3">{when} 돈 돌아보기</div><div className="cap mt4">{label}</div>
+      <div className="mt16"><MoneyFlow s={s} left={d.left} /></div>
+      {kidMe && d.left < 0 && <div className="mt12"><Say img="p_think">쓴 돈이 받은 돈보다 많아요. 받은 용돈을 빠뜨리지 않았는지 지갑을 세어 봐!</Say></div>}
+      {need + want > 0 && <div className="lg-nw mt16"><div><span>꼭 필요해서</span><b>{won(need)}원</b></div><div><span>갖고 싶어서</span><b>{won(want)}원</b></div></div>}
+      {spend > 0 && <><b className="h3 mt24" style={{ display: 'block' }}>어디에 썼을까?</b>
+        <div className="lg-donut mt12"><Donut parts={cats.map((c) => ({ v: c.amount, c: c.c }))} size={124} sw={20}><div><div className="cap">가장 많이</div><b>{cats[0]?.category}</b></div></Donut>
+          <div className="lg-leg">{cats.slice(0, 6).map((c) => <div key={c.category}><i style={{ background: c.c }} /><span>{c.category}</span><b>{Math.round(c.amount / spend * 100)}%</b></div>)}</div></div></>}
+    </>));
   return (
     <>
       {kidMe && <GiveCards gives={d.gives} />}
-      <div className="lg-sec"><b>{kidMe ? '내 기입장' : `${d.kid.nickname}의 기입장`}</b><span>주간 · 월간으로 돌아봐요</span></div>
-      <div className="seg mt12">{[['week', '주간'], ['month', '월간']].map(([k, l]) => <button key={k} className={range === k ? 'on' : ''} onClick={() => { haptic(5); setRange(k); setDate(null); }}>{l}</button>)}</div>
-      <div className="lg-nav mt12"><button onClick={() => move(-1)} aria-label="이전"><Ico n="back" size={20} /></button><b>{label}</b><button disabled={d.to >= gd} onClick={() => move(1)} aria-label="다음"><Ico n="chev" size={20} /></button></div>
+      <div className="lg-nav mt12"><button onClick={() => move(-1)} aria-label="이전"><Ico n="back" size={20} /></button>
+        <button className="lg-rng" onClick={pickRange}><b>{label}</b><span>{range === 'week' ? '주간' : '월간'} ▾</span></button>
+        <button disabled={d.to >= gd} onClick={() => move(1)} aria-label="다음"><Ico n="chev" size={20} /></button></div>
       <div className="lg-hero mt8">
         <i className="gv-o o1" /><i className="gv-o o2" />
-        <div className="lg-hero-top"><div><em>{range === 'week' ? '이번 주' : '이번 달'}{kidMe ? '에 내가' : ` ${d.kid.nickname}${pp(d.kid.nickname, '이', '가')}`} 쓴 돈</em><b><Count n={spent} id={'lgspent' + range} />원</b><small>{nSpend ? `${nSpend}번 썼어요` : '아직 쓴 돈이 없어요'}{need + want > 0 && ` · 꼭 필요 ${won(need)}원 · 갖고 싶어 ${won(want)}원`}</small></div><Img n="o_basket" className="bob" /></div>
-        {d.streak > 0 && <div className="lg-streak"><Img n="r_fire" />{d.streak}일 연속으로 적었어요{d.streak >= 7 ? ' · 대단해요!' : ''}</div>}
+        <div className="lg-hero-top"><div><em>{when}{kidMe ? '에 내가' : ` ${d.kid.nickname}${pp(d.kid.nickname, '이', '가')}`} 쓴 돈</em><b><Count n={spent} id={'lgspent' + range} />원</b>
+          <small>받은 돈 +{won(s.income)}원 · 모은 돈 {won(s.save)}원</small></div><Img n="o_basket" className="bob" /></div>
+        <div className="lg-hero-ft">{d.streak > 0 ? <span className="lg-fire"><Img n="r_fire" />{d.streak}일 연속</span> : <span className="lg-fire off">{nSpend ? `${nSpend}번 썼어요` : '아직 쓴 돈이 없어요'}</span>}
+          <button onClick={detail}>어디에 썼는지 보기 ›</button></div>
       </div>
-      <div className="card mt12"><MoneyFlow s={s} left={d.left} /></div>
-      {kidMe && d.left < 0 && <div className="mt12"><Say img="p_think">쓴 돈이 받은 돈보다 많아요. 받은 용돈을 빠뜨리지 않았는지 지갑을 세어 봐!</Say></div>}
-      {spend > 0 && <div className="card mt12"><b className="h3">어디에 썼을까?</b>
-        <div className="lg-donut mt12"><Donut parts={cats.map((c) => ({ v: c.amount, c: c.c }))} size={132} sw={22}><div><div className="cap">가장 많이</div><b>{cats[0]?.category}</b></div></Donut>
-          <div className="lg-leg">{cats.slice(0, 6).map((c) => <div key={c.category}><i style={{ background: c.c }} /><span>{c.category}</span><b>{Math.round(c.amount / spend * 100)}%</b></div>)}</div></div></div>}
-      <div className="between mt24"><b className="h3">기록 {list.length}개</b><button className="lg-sort" onClick={async () => { const v = await pickSheet('어떻게 볼까?', LS); if (v) setSort(v); }}><Ico n="sort" size={14} />{sort}</button></div>
+      {quick}
+      <div className="between mt24"><b className="h3">기록 {list.length}개</b><button className="lg-sort" aria-label="정렬" onClick={async () => { const v = await pickSheet('어떻게 볼까?', LS); if (v) setSort(v); }}><Ico n="sort" size={14} />{sort}</button></div>
       <div className="lg-flt mt12">{LFLT.map(([k, l]) => <button key={k} className={cx(kind === k && 'on')} onClick={() => { haptic(5); setKind(k); }}>{l}<em>{cnt(k)}</em></button>)}</div>
       {flat ? (flat.length ? <div className="card mt12" style={{ padding: '2px 14px' }}>{flat.map((e) => <EntryRow key={e.id} e={e} date onTap={() => entrySheet(e, kidMe)} />)}</div> : null)
       : byDay.length ? byDay.map((g) => (
@@ -295,9 +305,7 @@ function KLedger({ p }) {
     <Screen h={<TopBar title="기입장" />} foot={sub === 'ledger' ? <button className="btn big shine" onClick={() => newEntry()}><Ico n="plus" size={18} /> 기입장 적기</button> : null}>
       <div className="pad"><div className="tabs2 lg-sub">{[['ledger', '용돈기입장'], ['moa', '모으기']].map(([k, l]) => <button key={k} className={sub === k ? 'on' : ''} onClick={() => { haptic(5); setSub(k); }}>{l}</button>)}</div></div>
       {sub === 'ledger' ? <div className="pad stg" key="l">
-        <div className="lg-qa"><button className="tap lg-q a" onClick={() => go('requests')}><Img n="o_mail" /><span>돈이 더 필요해?</span><b>용돈 부탁하기</b><i>›</i></button>
-          <button className="tap lg-q b" onClick={() => go('diary')}><Img n="o_diary" /><span>한 주 돌아보기</span><b>주간 일기</b><i>›</i></button></div>
-        <LedgerBody />
+        <LedgerBody quick={<div className="lg-mini mt12"><button className="tap" onClick={() => go('requests')}><Img n="o_mail" />용돈 부탁하기</button><button className="tap" onClick={() => go('diary')}><Img n="o_diary" />주간 일기</button></div>} />
       </div> : <MoaBody key="m" />}
     </Screen>
   );

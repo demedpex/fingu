@@ -690,3 +690,35 @@
 .mz-det{text-align:left}
 .mz-detimg{background:#F7F8FA;border-radius:18px;padding:16px}
 .mz-tags{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;color:var(--g500);font-weight:700}
+.mz-steps{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:10px}
+.mz-steps i{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:800;background:rgba(0,0,0,.07);color:var(--g500)}
+.mz-steps i.on{background:#FF9F1A;color:#fff}
+.mz-steps span{width:22px;height:2px;background:rgba(0,0,0,.1);border-radius:1px}
+.mz-hint{display:flex;gap:8px;align-items:flex-start;margin-top:12px;background:#FFF8E6;border-radius:14px;padding:10px 12px;font-size:14px;font-weight:600;color:var(--g800);line-height:1.5;word-break:keep-all;animation:inF .3s}
+.mz-hint span{flex:none;font-size:11px;font-weight:800;color:#fff;background:#FF9F1A;border-radius:7px;padding:2px 7px;margin-top:2px}
+.mz-pop img{width:110px;margin:0 auto}
+.mz-popn{display:inline-block;margin-top:14px;font-size:13px;font-weight:700;color:#C47200;background:#FFF1D2;border-radius:10px;padding:5px 10px}
+.mz-pimg{width:90px;margin:0 auto 4px}
+/* 기입장 쓴 돈 카드: 파란 '기입장 적기' 버튼과 겹치지 않게 남색 */
+.lg-hero{background:linear-gradient(145deg,#1F2B47,#2C3E66 60%,#3A5185);box-shadow:0 12px 26px -14px rgba(20,30,60,.7)}
+.lg-hero .gv-o{background:rgba(255,255,255,.06)}
+.lg-hero-top em{color:#B9C7E6;opacity:1}
+.lg-hero-top b{color:#fff}
+.lg-hero-top small{font-size:12.5px;color:#C9D4EC;opacity:1;margin-top:2px}
+.lg-hero-top img{filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+/* 기입장 단순화 */
+.lg-rng{width:auto!important;height:auto!important;display:flex!important;flex-direction:column;align-items:center;padding:4px 10px}
+.lg-rng b{font-size:17px;font-weight:900;color:var(--g900)}
+.lg-rng span{font-size:12px;font-weight:800;color:var(--g500);margin-top:1px}
+.lg-hero-ft{position:relative;display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14)}
+.lg-fire{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:800;color:#FFB59E}
+.lg-fire.off{color:#C9D4EC}
+.lg-fire img{width:18px}
+.lg-hero-ft button{font-size:13.5px;font-weight:800;color:#fff;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.14)}
+.lg-mini{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lg-mini button{display:flex;align-items:center;justify-content:center;gap:6px;height:46px;border-radius:14px;background:#fff;border:1px solid var(--g200);font-size:14.5px;font-weight:800;color:var(--g800)}
+.lg-mini img{width:24px;height:24px;object-fit:contain}
+.lg-nw{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lg-nw>div{padding:12px 14px;border-radius:14px;background:var(--g50,#F6F7F9)}
+.lg-nw span{display:block;font-size:12.5px;font-weight:700;color:var(--g500)}
+.lg-nw b{display:block;margin-top:2px;font-size:17px;font-weight:900}

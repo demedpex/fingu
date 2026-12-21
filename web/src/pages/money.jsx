@@ -2,9 +2,9 @@
 // 이미지: 한국은행 견본(보기 · SPECIMEN 표시) 이미지, 위키미디어 공용. 인물만 따로 잘라 쓰지 않아요 (화폐도안 이용기준)
 import { useState } from 'react';
 import { useMe, won, cx, haptic, sleep } from '../lib/core';
-import { sheet } from '../lib/ui';
+import { sheet, closeSheet, hintBox } from '../lib/ui';
 import { Img, Hdr, Screen } from '../lib/kit';
-import { confetti, stamp, shake, stickerBurst, rel } from '../lib/fx';
+import { confetti, shake, stickerBurst, rel } from '../lib/fx';
 
 const P = '사람', T = '그림';
 export const MONEY = [
@@ -65,44 +65,78 @@ const detail = (m) => sheet(() => (
   </div>
 ));
 
+// 첫 오답 힌트
+const valueHint = (m) => (m.kind === 'coin' ? "동전에 쓰인 한글을 읽어 봐! '십원', '오십원'처럼 적혀 있어" : m.era === 'old' ? "가운데 '○○원' 글씨나 귀퉁이 숫자를 찾아봐!" : '귀퉁이에 크게 적힌 숫자를 찾아봐! 0이 몇 개인지 세어 봐');
+const WHO_HINT = {
+  '세종대왕': '한글을 만든 조선의 임금님이에요', '이순신 장군': '거북선으로 바다를 지킨 장군이에요', '퇴계 이황': "호가 '퇴계'인 학자예요. 천 원에 나와요",
+  '율곡 이이': '신사임당의 아들이에요. 오천 원에 나와요', '신사임당': '지폐에 처음 나온 여성이에요. 그림을 잘 그렸어요',
+  '다보탑': '경주 불국사에 있는 돌탑이에요', '벼 이삭': '쌀이 열리는 식물이에요', '학': '다리와 목이 긴 하얀 새예요', '거북선': '이순신 장군이 타던 거북이 모양 배예요',
+};
+// 첫 문제(금액) 정답 팝업: 잠깐 보여주고 저절로 닫혀요
+function quickPop(ok, title, sub) {
+  const p = sheet(() => (
+    <div className="center mz-pop"><Img n={ok ? 'p_jump' : 'p_think'} className="pop" /><div className={cx('h2 mt8', ok ? 'grn' : 'org')}>{title}</div><div className="sub mt4">{sub}</div><div className="mz-popn">다음은 그림 문제!</div></div>
+  ), { center: true });
+  const tm = setTimeout(() => closeSheet(), ok ? 1300 : 1700);
+  return p.then(() => clearTimeout(tm));
+}
+// 두 문제 끝 → 설명 팝업
+const explain = (m, ok, first, last) => sheet(({ close }) => (
+  <div className="mz-det">
+    <div className="center"><Img n={ok ? 'p_jump' : 'p_think'} className="pop mz-pimg" /><div className={cx('h2', ok ? 'grn' : 'org')}>{ok ? (first ? '정답이야!' : '힌트 보고 맞혔어!') : `아쉬워! 정답은 ${m.who}`}</div></div>
+    <div className="mz-rt mt12"><b>{label(m)}</b><span>{m.year}년</span></div>
+    <div className="mz-who"><em>{m.wk === P ? '그려진 사람' : '그려진 그림'}</em><b>{m.who}</b></div>
+    <p className="mz-story">{m.story}</p>
+    <div className="mz-fun"><Img n="p_think" /><div><em>신기한 점</em><p>{m.fun}</p></div></div>
+    <button className="btn big mt16" onClick={() => close()}>{last ? '결과 보기' : '다음 돈 보기'}</button>
+  </div>
+), { lock: true });
+
 export function MoneyGame() {
   const me = useMe();
   const uid = me?.user.id;
   const [book, setBook] = useState(() => (uid ? loadBook(uid) : {}));
-  const [g, setG] = useState(null); // { list, i, step: 'v'|'w'|'r', pv, pw, score, fresh }
+  const [g, setG] = useState(null); // { list, i, step: 'v'|'w', miss: [], score, fresh, perfect }
+  const [busy, setBusy] = useState(false);
   const [era, setEra] = useState('now');
   if (!me) return <Screen h={<Hdr t="돈 박물관" />} />;
   const got = MONEY.filter((m) => book[m.id]).length;
 
-  const start = () => { haptic(); setG({ list: makeGame(), i: 0, step: 'v', pv: null, pw: null, score: 0, fresh: 0 }); };
+  const start = () => { haptic(); setG({ list: makeGame(), i: 0, step: 'v', miss: [], score: 0, fresh: 0, perfect: true }); };
   const r = g && g.list[g.i];
-  const answer = async (kind, val, e) => {
-    if (!g || (kind === 'v' ? g.pv !== null : g.pw !== null)) return;
-    const t = e.currentTarget, ok = kind === 'v' ? val === r.m.v : val === r.m.who;
-    stamp(ok, 700);
-    if (ok) { haptic(10); stickerBurst(rel(t), ['r_sparkle', 'o_coins', 'r_heart'], 6); } else { haptic(30); shake(t); }
-    const next = { ...g, score: g.score + (ok ? 1 : 0), [kind === 'v' ? 'pv' : 'pw']: val };
-    setG(next);
-    await sleep(750);
-    if (kind === 'v') { setG({ ...next, step: 'w' }); return; }
-    // 다 풀면 도감에 넣어요
-    const prev = book[r.m.id], perfect = next.pv === r.m.v && val === r.m.who;
-    const nb = { ...book, [r.m.id]: prev === 2 || perfect ? 2 : 1 };
-    setBook(nb); saveBook(uid, nb);
-    setG({ ...next, step: 'r', fresh: next.fresh + (prev ? 0 : 1) });
-  };
-  const nextRound = () => {
-    haptic();
-    if (g.i + 1 >= g.list.length) { setG({ ...g, step: 'end' }); if (g.score >= g.list.length * 2 - 3) confetti(80); return; }
-    setG({ ...g, i: g.i + 1, step: 'v', pv: null, pw: null });
-    document.querySelector('.pg:not(.hid) .body')?.scrollTo({ top: 0 });
+  const answer = async (val, e) => {
+    if (!g || busy || g.miss.includes(val)) return;
+    const m = r.m, isV = g.step === 'v', ok = isV ? val === m.v : val === m.who, first = !g.miss.length, t = e.currentTarget;
+    setBusy(true);
+    try {
+      if (!ok) {
+        haptic(30); shake(t);
+        // 첫 번째 오답 → 힌트 주고 다시 고르기
+        if (first) { setG({ ...g, miss: [val] }); await sleep(350); await hintBox(isV ? valueHint(m) : WHO_HINT[m.who]); return; }
+      } else { haptic(10); stickerBurst(rel(t), ['r_sparkle', 'o_coins', 'r_heart'], 6); }
+      const gain = ok && first ? 1 : 0, perfect = g.perfect && ok && first;
+      setG({ ...g, miss: ok ? g.miss : [...g.miss, val], pick: val });
+      await sleep(ok ? 450 : 350);
+      if (isV) {
+        await quickPop(ok, ok ? (first ? '정답이야!' : '힌트 보고 맞혔어!') : '아쉬워!', `${label(m)}${ok ? '이 맞아' : '였어'}`);
+        setG({ ...g, step: 'w', miss: [], pick: null, score: g.score + gain, perfect });
+        return;
+      }
+      // 두 문제 다 끝 → 도감에 넣고 설명 팝업
+      const prev = book[m.id], nb = { ...book, [m.id]: prev === 2 || perfect ? 2 : 1 };
+      setBook(nb); saveBook(uid, nb);
+      const ng = { ...g, score: g.score + gain, fresh: g.fresh + (prev ? 0 : 1), miss: [], pick: null };
+      setG(ng);
+      await explain(m, ok, first, ng.i + 1 >= ng.list.length);
+      if (ng.i + 1 >= ng.list.length) { setG({ ...ng, step: 'end' }); if (ng.score >= ng.list.length * 2 - 3) confetti(80); }
+      else setG({ ...ng, i: ng.i + 1, step: 'v', perfect: true });
+    } finally { setBusy(false); }
   };
 
-  /* ── 게임 중 ── */
+  /* ── 게임 중: 돈 그림은 그대로, 아래 질문만 바뀌어요 ── */
   if (g && g.step !== 'end') {
-    const m = r.m, total = g.list.length;
-    const vCls = (v) => cx('mz-opt', g.pv !== null && v === m.v && 'ok', g.pv === v && v !== m.v && 'no');
-    const wCls = (w) => cx('mz-opt', g.pw !== null && w === m.who && 'ok', g.pw === w && w !== m.who && 'no');
+    const m = r.m, total = g.list.length, isV = g.step === 'v', opts = isV ? r.vo : r.wo, ans = isV ? m.v : m.who;
+    const cls = (o) => cx('mz-opt', g.miss.includes(o) && 'no', g.pick === o && o === ans && 'ok', g.pick != null && g.pick !== o && o === ans && 'ok');
     return (
       <Screen h={<Hdr t="돈 박물관" onBack={() => setG(null)} />} bodyCls="mzbg">
         <div className="pad">
@@ -112,21 +146,12 @@ export function MoneyGame() {
             <Bill m={m} big />
             <div className="mz-cap">{g.i + 1} / {total}</div>
           </div>
-          {g.step === 'v' || g.pv !== null ? <div className="mz-q mt16" key={'v' + g.i}>
-            <div className="mz-qt">{m.era === 'old' ? '옛날 돈이에요! ' : ''}얼마짜리 {unit(m)}일까?</div>
-            <div className="mz-opts">{r.vo.map((v) => <button key={v} className={vCls(v)} disabled={g.pv !== null} onClick={(e) => answer('v', v, e)}>{won(v)}원</button>)}</div>
-          </div> : null}
-          {(g.step === 'w' || g.step === 'r') && <div className="mz-q mt16" key={'w' + g.i}>
-            <div className="mz-qt">{m.wk === P ? '여기 그려진 분은 누구일까?' : `${unit(m)}에 그려진 건 뭘까?`}</div>
-            <div className="mz-opts">{r.wo.map((w) => <button key={w} className={wCls(w)} disabled={g.pw !== null} onClick={(e) => answer('w', w, e)}>{w}</button>)}</div>
-          </div>}
-          {g.step === 'r' && <div className="mz-res mt16">
-            <div className="mz-rt"><b>{label(m)}</b><span>{m.year}년</span></div>
-            <div className="mz-who"><em>{m.wk === P ? '그려진 사람' : '그려진 그림'}</em><b>{m.who}</b></div>
-            <p className="mz-story">{m.story}</p>
-            <div className="mz-fun"><Img n="p_think" /><div><em>신기한 점</em><p>{m.fun}</p></div></div>
-            <button className="btn big mt16" onClick={nextRound}>{g.i + 1 >= total ? '결과 보기' : '다음 돈 보기'}</button>
-          </div>}
+          <div className="mz-q mt16" key={g.step + g.i}>
+            <div className="mz-steps"><i className={cx(isV && 'on')}>1</i><span /><i className={cx(!isV && 'on')}>2</i></div>
+            <div className="mz-qt">{isV ? `${m.era === 'old' ? '옛날 돈이에요! ' : ''}얼마짜리 ${unit(m)}일까?` : m.wk === P ? '여기 그려진 분은 누구일까?' : `${unit(m)}에 그려진 건 뭘까?`}</div>
+            <div className="mz-opts">{opts.map((o) => <button key={o} className={cls(o)} disabled={busy || g.miss.includes(o)} onClick={(e) => answer(o, e)}>{isV ? won(o) + '원' : o}</button>)}</div>
+            {g.miss.length > 0 && g.pick == null && <div className="mz-hint"><span>힌트</span>{isV ? valueHint(m) : WHO_HINT[m.who]}</div>}
+          </div>
         </div>
       </Screen>
     );
