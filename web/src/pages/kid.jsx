@@ -383,6 +383,7 @@ function KStock() {
   }, [!!s]);
   if (!s) return <Screen h={<TopBar title="핀구탐정" dark />}><Skel /></Screen>;
   const val = s.holdings.reduce((a, h) => a + h.price * h.qty, 0);
+  const pv = s.holdings.reduce((a, h) => a + (h.prevPrice ?? h.price) * h.qty, 0), dv = val - pv, dp = pv ? dv / pv * 100 : 0;
   const sell = (h, e) => run(async () => {
     const t = e.currentTarget;
     if (!(await confirmBox(`${h.name} 주식을 모두 팔까요?`, '지금 가격으로 팔고\n모의투자금으로 받아요', '팔기', 'p_chart'))) return;
@@ -400,7 +401,8 @@ function KStock() {
   const nextLock = s.cases.find((c) => s.level < c.unlock_level);
   return (
     <Screen h={<TopBar title="핀구탐정" dark />}>
-      <div className="pad stg"><div className="dkcard mockh"><div className="row"><Img n="p_det" className="bob" style={{ width: 76 }} /><div className="grow"><span className="mockb">모의투자금</span><div className="h2 mt4"><Count n={s.balance} id="mockbal" />원</div><div className="cap mt4">보유 주식 가치 {won(val)}원</div></div></div>
+      <div className="pad stg"><div className="dkcard mockh"><div className="row"><Img n="p_det" className="bob" style={{ width: 76 }} /><div className="grow"><span className="mockb">모의투자금</span><div className="h2 mt4"><Count n={s.balance} id="mockbal" />원</div><div className="cap mt4">보유 주식 가치 {won(val)}원</div>
+              {s.holdings.length > 0 && <div className={cx('mk-day', dv > 0 ? 'up' : dv < 0 ? 'dn' : '')}><span>어제보다</span><b>{dv > 0 ? '▲ ' : dv < 0 ? '▼ ' : ''}{won(Math.abs(dv))}원</b>{dv !== 0 && <em>{dv > 0 ? '+' : '-'}{Math.abs(dp).toFixed(1)}%</em>}{dv === 0 && <em>그대로예요</em>}</div>}</div></div>
           <MockAct s={s} /></div>
         <LockBanner s={s} />
         <div className="seg stabs mt20">{[['own', '내 주식', s.holdings.length], ['case', '사건 수첩', `${solvedN}/${s.cases.length}`]].map(([k, l, n]) => <button key={k} className={cx(tab === k && 'on')} onClick={() => { haptic(6); STAB.v = k; setTab(k); }}>{l} <small>{n}</small></button>)}</div>

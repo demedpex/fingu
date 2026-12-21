@@ -806,8 +806,9 @@ async function quizAnswer(uid, b, id) {
 }
 
 /* ───────── 핀구탐정 (주식) ───────── */
-async function priceOf(c, uid, company) {
-  const n = await q1(c, `SELECT result_pct FROM detective_notes WHERE user_id = $1 AND company_id = $2 AND success IS NOT NULL ORDER BY result_on DESC LIMIT 1`, [uid, company.id]);
+async function priceOf(c, uid, company, before = null) {
+  // before(게임 날짜)를 주면 그날 전까지 나온 결과로 계산해요 → 어제 가격
+  const n = await q1(c, `SELECT result_pct FROM detective_notes WHERE user_id = $1 AND company_id = $2 AND success IS NOT NULL${before ? ' AND result_on < $3' : ''} ORDER BY result_on DESC LIMIT 1`, before ? [uid, company.id, before] : [uid, company.id]);
   return n ? Math.round(company.base_price * (1 + Number(n.result_pct) / 100)) : company.base_price;
 }
 async function stockState(uid) {
@@ -822,7 +823,7 @@ async function stockState(uid) {
     for (const x of cases) { x.notes ||= []; x.note = x.notes[0] || null; x.closed = x.notes.some((n) => n.success !== null); }
     const holdings = [];
     for (const h of await qa(c, `SELECT h.qty, h.avg_price, co.* FROM stock_holdings h JOIN companies co ON co.id = h.company_id WHERE h.user_id = $1 AND h.qty > 0`, [me.id])) {
-      holdings.push({ companyId: h.id, name: h.name, image: h.image, qty: h.qty, avgPrice: h.avg_price, price: await priceOf(c, me.id, h) });
+      holdings.push({ companyId: h.id, name: h.name, image: h.image, qty: h.qty, avgPrice: h.avg_price, price: await priceOf(c, me.id, h), prevPrice: await priceOf(c, me.id, h, me.game_date) });
     }
     const u = await q1(c, 'SELECT mock_balance, stock_ok FROM users WHERE id = $1', [me.id]);
     const ps = await parentsOf(c, me.family_id);
