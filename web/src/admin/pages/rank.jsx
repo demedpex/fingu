@@ -11,7 +11,7 @@ export function RankAdmin({ me }) {
   const [d, err, reload] = useData(() => api(`/rank?${q}${week ? '&week=' + week : ''}`), [q, week]);
   if (err) return <ErrorBox err={err} retry={reload} />;
   const sel = d && <select value={d.week} onChange={(e) => setWeek(e.target.value)}>{d.weeks.map((w) => <option key={w} value={w}>{md(w)} 주{w === d.now ? ' (이번 주)' : ''}</option>)}</select>;
-  const head = <Head crumb="운영 › 랭킹" title="주간 랭킹" sub={d ? `${md(d.week)} ~ ${md(addD(d.week, 6))}${d.settled ? ' · 확정' : ' · 진행 중'}` : ''} right={<>{sel}{bar}</>} />;
+  const head = <Head crumb="운영 › 랭킹" title="주간 랭킹" sub={d ? `${md(d.week)} ~ ${md(addD(d.week, 6))}${d.settled ? ' (확정)' : ' (진행 중)'}` : ''} right={<>{sel}{bar}</>} />;
   if (!d) return <>{head}<Loading /></>;
   const k = d.kpi, R = Object.fromEntries(d.rules.map((r) => [r.k, r]));
   const manage = canDo(me, 'rank.manage');
@@ -39,13 +39,13 @@ export function RankAdmin({ me }) {
         <Kpi label="운영 숨김" value={n(k.hidden)} unit="명" icon="i_lock" tip="관리자가 랭킹에서 뺀 아이" />
       </div>
       <div className="grid">
-        <Card t="요일별 점수" className="span7" right={<small className="mute">실제 날짜 · 한국 시간</small>}>
+        <Card t="요일별 점수" className="span7" right={<small className="mute">실제 날짜, 한국 시간</small>}>
           <Bars data={d.daily} label={(x) => md(x.d) + ' ' + '월화수목금토일'[d.daily.indexOf(x)]} value={(x) => x.pts} fmt={(v) => n(v) + '점'} />
         </Card>
         <Card t="활동별 점수" className="span5">
           {d.byKind.length ? <HBars data={d.byKind.map((x) => ({ k: R[x.k]?.name || x.k, v: x.pts, sub: x.users + '명' }))} fmt={(v) => n(v) + '점'} color={C.purple} /> : <Empty />}
         </Card>
-        <Card t="순위" className="span12" pad={false} right={<><select value={only} onChange={(e) => setOnly(e.target.value)}><option value="all">전체</option><option value="out">순위 밖 (끔·숨김)</option><option value="flag">최대 도달 10번 이상</option></select><Btn className="sm" onClick={csv}>CSV 내려받기</Btn></>}>
+        <Card t="순위" className="span12" pad={false} right={<><select value={only} onChange={(e) => setOnly(e.target.value)}><option value="all">전체</option><option value="out">순위 밖 (끄거나 숨김)</option><option value="flag">최대 도달 10번 이상</option></select><Btn className="sm" onClick={csv}>CSV 내려받기</Btn></>}>
           {rows.length ? <table className="tbl">
             <thead><tr><th>순위</th><th>아이</th><th>나이대</th><th className="r">레벨</th><th className="r">점수</th><th>활동별</th><th className="r" title="이번 주에 활동별 하루 최대 점수를 채운 횟수">최대 도달</th><th>상태</th>{manage && <th />}</tr></thead>
             <tbody>{rows.map((r) => (
@@ -72,7 +72,7 @@ export function RankAdmin({ me }) {
             <tbody>{d.rules.map((r) => <tr key={r.k}><td>{r.name}</td><td className="r">+{r.pt}</td><td className="r">{r.cap}</td></tr>)}</tbody></table>
         </Card>
       </div>
-      <div className="note">랭킹은 매주 월요일 0시(한국 시간)에 새로 시작해요. 돈 금액은 점수에 넣지 않아요. 지난주 1~3등은 다음 주 첫 랭킹 조회 때 확정되고 경험치 150 · 100 · 70을 받아요. '최대 도달'이 많은 아이는 정상적으로 열심히 한 경우가 대부분이지만, 짧은 시간에 몰려 있으면 확인해 보세요.</div>
+      <div className="note">랭킹은 매주 월요일 0시(한국 시간)에 새로 시작해요. 돈 금액은 점수에 넣지 않아요. 지난주 1~3등은 다음 주 첫 랭킹 조회 때 확정되고 경험치 150, 100, 70을 받아요. '최대 도달'이 많은 아이는 정상적으로 열심히 한 경우가 대부분이지만, 짧은 시간에 몰려 있으면 확인해 보세요.</div>
     </>
   );
 }

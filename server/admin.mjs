@@ -160,7 +160,7 @@ async function adminList(a) {
 async function adminCreate(a, b, ip) {
   need(a, 'admin.manage');
   const loginId = str(b.loginId, 32).toLowerCase(), name = str(b.name, 20), role = b.role;
-  if (!/^[a-z0-9_.]{4,32}$/.test(loginId)) bad('아이디는 영문 소문자·숫자·_ . 로 4~32자');
+  if (!/^[a-z0-9_.]{4,32}$/.test(loginId)) bad('아이디는 영문 소문자, 숫자, _ . 로 4~32자');
   if (!name) bad('이름을 입력해 주세요');
   if (!ROLES[role]) bad('역할을 골라 주세요');
   const pw = tempPw();
@@ -299,7 +299,7 @@ async function setMeta(a, b, id, ip) {
     const band = b.ageBand === undefined ? s.age_band : b.ageBand || null;
     if (!MONTH.test(month)) bad('적용 달을 골라 주세요');
     if (band && !BANDS.includes(band)) bad('나이대를 확인해 주세요');
-    if (s.status === 'published' && (month !== s.month || band !== s.age_band)) bad('발행된 판은 달·나이대를 바꿀 수 없어요');
+    if (s.status === 'published' && (month !== s.month || band !== s.age_band)) bad('발행된 판은 달과 나이대를 바꿀 수 없어요');
     await c.query('UPDATE quiz_sets SET title = $2, month = $3, age_band = $4, updated_by = $5, updated_at = now() WHERE id = $1', [s.id, title, month, band, a.id]);
     await c.query('UPDATE quizzes SET month = $2 WHERE set_id = $1', [s.id, month]);
     await audit(c, a, 'set_meta', `#${s.id} ${title}`, { before: { title: s.title, month: s.month, ageBand: s.age_band }, after: { title, month, ageBand: band } }, ip);
@@ -332,7 +332,7 @@ async function quizSave(a, b, id, ip) {
     if (bankId) await c.query('UPDATE quiz_bank SET used = used + 1 WHERE id = $1', [bankId]);
     await touch(c, a, s);
     const pick = (r) => r && { category: r.category, kind: r.kind, question: r.question, options: r.options, answer: r.answer, explanation: r.explanation, hint: r.hint, exp: r.exp, image: r.image };
-    await audit(c, a, 'quiz_save', `#${s.id} ${s.title} · ${tile}번`, { before: pick(before), after: pick(q), live: s.status === 'published', bankId }, ip);
+    await audit(c, a, 'quiz_save', `#${s.id} ${s.title} ${tile}번`, { before: pick(before), after: pick(q), live: s.status === 'published', bankId }, ip);
     return { ok: true, problems: prob };
   });
 }
@@ -402,7 +402,7 @@ async function quizDelete(a, b, id, ip) {
     if (await q1(c, 'SELECT 1 FROM quiz_answers WHERE quiz_id = $1 LIMIT 1', [q.id])) bad('이미 푼 기록이 있는 문제는 지울 수 없어요');
     await c.query('DELETE FROM quizzes WHERE id = $1', [q.id]);
     await touch(c, a, s);
-    await audit(c, a, 'quiz_delete', `#${s.id} ${s.title} · ${tile}번`, { before: { question: q.question } }, ip);
+    await audit(c, a, 'quiz_delete', `#${s.id} ${s.title} ${tile}번`, { before: { question: q.question } }, ip);
     return { ok: true };
   });
 }
@@ -418,7 +418,7 @@ async function setStatus(a, b, id, ip) {
     if (to === 'review' || to === 'published') {
       const qz = await qa(c, 'SELECT * FROM quizzes WHERE set_id = $1 ORDER BY tile', [s.id]);
       const miss = [];
-      for (let t = 1; t <= TILES; t++) { const q = qz.find((x) => x.tile === t); const p = q ? checkQuiz(q) : ['문제 없음']; if (p.length) miss.push(`${t}번(${p.join('·')})`); }
+      for (let t = 1; t <= TILES; t++) { const q = qz.find((x) => x.tile === t); const p = q ? checkQuiz(q) : ['문제 없음']; if (p.length) miss.push(`${t}번(${p.join(', ')})`); }
       if (miss.length) bad('채워야 할 칸: ' + miss.join(', '));
     }
     if (to === 'published') {
@@ -458,7 +458,7 @@ export const MEDIA_MAX = 1.5 * 1024 * 1024;
 async function mediaUpload(a, b, ip) {
   need(a, 'quiz.edit');
   const m = String(b.data || '').match(/^data:(image\/(?:webp|png|jpeg|gif));base64,([A-Za-z0-9+/=]+)$/);
-  if (!m) bad('PNG·JPG·WEBP·GIF 그림만 올릴 수 있어요');
+  if (!m) bad('PNG, JPG, WEBP, GIF 그림만 올릴 수 있어요');
   const buf = Buffer.from(m[2], 'base64');
   if (!buf.length || buf.length > MEDIA_MAX) bad('그림이 너무 커요 (1.5MB 이하)');
   if (!MIMES[m[1]].every((x, i) => buf[i] === x)) bad('그림 파일이 아니에요');

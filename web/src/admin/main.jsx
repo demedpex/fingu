@@ -13,10 +13,10 @@ import { RankAdmin } from './pages/rank';
 
 const MENU = [
   ['', [['dashboard', '대시보드', 'stats.read']]],
-  ['콘텐츠', [['sets', '퀴즈판', 'quiz.read'], ['bank', '예비 문제 · 그림', 'quiz.read']]],
+  ['콘텐츠', [['sets', '퀴즈판', 'quiz.read'], ['bank', '예비 문제와 그림', 'quiz.read']]],
   ['운영', [['rank', '주간 랭킹', 'stats.read']]],
-  ['통계', [['quiz-stats', '퀴즈 성과', 'stats.read'], ['user-stats', '회원 통계', 'stats.read'], ['learn-stats', '학습·행동 통계', 'stats.read']]],
-  ['설정', [['admins', '관리자·권한', 'admin.manage'], ['audit', '감사 로그', 'audit.read'], ['account', '내 계정', null]]],
+  ['통계', [['quiz-stats', '퀴즈 성과', 'stats.read'], ['user-stats', '회원 통계', 'stats.read'], ['learn-stats', '학습과 행동 통계', 'stats.read']]],
+  ['설정', [['admins', '관리자와 권한', 'admin.manage'], ['audit', '감사 로그', 'audit.read'], ['account', '내 계정', null]]],
 ];
 const PAGES = { dashboard: Dashboard, sets: Sets, set: SetEdit, bank: Bank, 'quiz-stats': QuizStats, 'user-stats': UserStats, 'learn-stats': LearnStats, admins: Admins, audit: Audit, account: Account, rank: RankAdmin };
 const ACTIVE = { set: 'sets' };

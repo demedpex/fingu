@@ -5,7 +5,7 @@ import { Card, Head, Loading, ErrorBox, Btn, Seg, Field, ask } from '../ui';
 import { QuizForm, Phone, blank, shrink } from './quiz';
 
 const Toggle = ({ on, onChange, disabled }) => (
-  <button type="button" className={cx('sw', on && 'on')} disabled={disabled} onClick={(e) => { e.stopPropagation(); onChange(!on); }} title={on ? '사용 중 · 누르면 미사용' : '미사용 · 누르면 사용'}>
+  <button type="button" className={cx('sw', on && 'on')} disabled={disabled} onClick={(e) => { e.stopPropagation(); onChange(!on); }} title={on ? '사용 중, 누르면 미사용' : '미사용, 누르면 사용'}>
     <i /><span>{on ? '사용' : '미사용'}</span>
   </button>
 );
@@ -15,12 +15,12 @@ export function Bank({ me, qs }) {
   const ed = canDo(me, 'quiz.edit');
   return (
     <>
-      <Head crumb="콘텐츠 › 예비 문제" title="예비 문제 · 그림" />
+      <Head crumb="콘텐츠 › 예비 문제" title="예비 문제와 그림" />
       <div className="tabs">
         {[['quiz', '예비 문제'], ['img', '그림 보관함']].map(([k, t]) => <button key={k} className={cx(tab === k && 'on')} onClick={() => nav('/admin/bank' + (k === 'quiz' ? '' : '?tab=' + k), true)}>{t}</button>)}
       </div>
       {tab === 'quiz' ? <Quizzes ed={ed} /> : <Images ed={ed} />}
-      <div className="note"><b>사용여부</b>가 켜진 문제·그림만 퀴즈판 편집 화면의 [예비 문제 가져오기]와 그림 고르기에 보여요. 꺼도 지워지지 않고, 이미 퀴즈판에 넣은 문제에는 영향이 없어요.</div>
+      <div className="note"><b>사용여부</b>가 켜진 문제와 그림만 퀴즈판 편집 화면의 [예비 문제 가져오기]와 그림 고르기에 보여요. 꺼도 지워지지 않고, 이미 퀴즈판에 넣은 문제에는 영향이 없어요.</div>
     </>
   );
 }
@@ -43,7 +43,7 @@ function Quizzes({ ed }) {
         <Seg value={f.use} onChange={(v) => setF({ ...f, use: v })} items={[['', `전체 ${all.length}`], ['true', `사용 ${on}`], ['false', `미사용 ${all.length - on}`]]} />
         <select value={f.cat} onChange={(e) => setF({ ...f, cat: e.target.value })}><option value="">모든 주제</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>
         <Seg value={f.kind} onChange={(v) => setF({ ...f, kind: v })} items={[['', '모든 유형'], ...Object.entries(KIND)]} />
-        <input placeholder="문제·메모 검색" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
+        <input placeholder="문제나 메모 검색" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
         <span className="grow" />
         {ed && <Btn kind="primary" onClick={() => setEdit({ ...blank(1), category: '', active: true, memo: '' })}>+ 예비 문제</Btn>}
       </div>
@@ -61,7 +61,7 @@ function Quizzes({ ed }) {
                   <td className="mute">{b.kind === 'choice' ? b.options?.[+b.answer] : b.kind === 'essay' ? '서술형' : b.answer}</td>
                   <td className="r">{b.used ? n(b.used) + '번' : '-'}</td>
                   <td className="mute">{b.memo || ''}</td>
-                  <td className="mute">{b.updated_name || '시스템'} · {dt(b.updated_at)}</td>
+                  <td className="mute">{b.updated_name || '시스템'}, {dt(b.updated_at)}</td>
                   <td className="r" onClick={(e) => e.stopPropagation()}>{ed && <Btn className="sm" onClick={() => del(b)}>삭제</Btn>}</td>
                 </tr>
               ))}
@@ -93,7 +93,7 @@ function BankEdit({ init, cats, ro, close, done }) {
         <div className="bbody">
           <div>
             <QuizForm f={form} set={setForm} cats={allCats} ro={ro} onView={setView} />
-            <Field label="메모" hint="관리자만 봐요 · 추천 나이대, 출처 등"><input value={form.memo} maxLength={100} disabled={ro} onChange={(e) => setForm((s) => ({ ...s, memo: e.target.value }))} /></Field>
+            <Field label="메모" hint="관리자만 봐요 (추천 나이대, 출처 등)"><input value={form.memo} maxLength={100} disabled={ro} onChange={(e) => setForm((s) => ({ ...s, memo: e.target.value }))} /></Field>
           </div>
           <div className="bprev"><Phone q={form} tile={1} view={view} /><Seg value={view} onChange={setView} items={[['q', '문제'], ['h', '힌트'], ['a', '정답']]} /></div>
         </div>
@@ -141,7 +141,7 @@ function Images({ ed }) {
               <div className="mimg"><img src={A(m.key)} alt="" loading="lazy" /></div>
               <div className="mmeta">
                 <b onClick={ed ? () => rename(m) : undefined} className={cx(ed && 'ed')} title={ed ? '이름 바꾸기' : undefined}>{m.title || m.name || `그림 #${m.id}`}</b>
-                <small>{m.w}×{m.h} · {Math.round(m.bytes / 1024)}KB{m.used ? ` · ${m.used}곳에서 씀` : ''}</small>
+                <small>{m.w}×{m.h}, {Math.round(m.bytes / 1024)}KB{m.used ? `, ${m.used}곳에서 씀` : ''}</small>
               </div>
               <div className="mfoot">
                 <Toggle on={m.active} disabled={!ed} onChange={(v) => meta(m, { active: v })} />

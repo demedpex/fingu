@@ -4,7 +4,7 @@ import { api, useData, n, dt, cx, toast, run, nav } from '../lib';
 import { Card, Head, Loading, ErrorBox, Btn, Field, ask } from '../ui';
 
 const ROLE_C = { super: 'violet', editor: 'blue', cs: 'amber', analyst: 'green' };
-const PERM_T = { 'quiz.read': '퀴즈판 보기', 'quiz.edit': '퀴즈판 만들기·고치기', 'quiz.publish': '발행·반려·보관', 'stats.read': '통계 보기', 'rank.manage': '랭킹 숨김 처리', 'admin.manage': '관리자 초대·권한', 'audit.read': '감사 로그 보기' };
+const PERM_T = { 'quiz.read': '퀴즈판 보기', 'quiz.edit': '퀴즈판 만들기와 고치기', 'quiz.publish': '발행, 반려, 보관', 'stats.read': '통계 보기', 'rank.manage': '랭킹 숨김 처리', 'admin.manage': '관리자 초대와 권한', 'audit.read': '감사 로그 보기' };
 
 function TempPw({ who, pw, close }) {
   return (
@@ -35,7 +35,7 @@ export function Admins({ me }) {
   const confirm = async (a, title, body, payload, msg, danger) => { if (await ask({ title, body, danger, ok: '확인' })) up(a, payload, msg); };
   return (
     <>
-      <Head crumb="설정 › 관리자·권한" title="관리자·권한" right={<Btn kind="primary" onClick={() => setInv({ loginId: '', name: '', role: 'editor' })}>+ 관리자 초대</Btn>} />
+      <Head crumb="설정 › 관리자와 권한" title="관리자와 권한" right={<Btn kind="primary" onClick={() => setInv({ loginId: '', name: '', role: 'editor' })}>+ 관리자 초대</Btn>} />
       <Card pad={false}>
         <table className="tbl">
           <thead><tr><th>이름</th><th>아이디</th><th>역할</th><th>2단계 인증</th><th>마지막 로그인</th><th>상태</th><th /></tr></thead>
@@ -71,12 +71,12 @@ export function Admins({ me }) {
           <thead><tr><th>권한</th>{Object.entries(d.roles).map(([k, v]) => <th key={k} className="c">{v}</th>)}</tr></thead>
           <tbody>{Object.entries(d.perms).map(([p, roles]) => <tr key={p}><td>{PERM_T[p] || p}</td>{Object.keys(d.roles).map((r) => <td key={r} className="c">{roles.includes(r) ? <span className="ok">●</span> : <span className="mute">–</span>}</td>)}</tr>)}</tbody>
         </table>
-        <div className="cap">회원 개인정보(이름·연락처)는 어떤 역할에도 보이지 않아요. 통계는 모두 묶음 숫자로만 보여요.</div>
+        <div className="cap">회원 개인정보(이름, 연락처)는 어떤 역할에도 보이지 않아요. 통계는 모두 묶음 숫자로만 보여요.</div>
       </Card>
       {inv && (
         <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && setInv(null)}><div className="mbox">
           <h3>관리자 초대</h3>
-          <Field label="아이디" hint="영문 소문자·숫자 4자 이상"><input value={inv.loginId} onChange={(e) => setInv({ ...inv, loginId: e.target.value.toLowerCase() })} autoFocus /></Field>
+          <Field label="아이디" hint="영문 소문자와 숫자 4자 이상"><input value={inv.loginId} onChange={(e) => setInv({ ...inv, loginId: e.target.value.toLowerCase() })} autoFocus /></Field>
           <Field label="이름"><input value={inv.name} maxLength={20} onChange={(e) => setInv({ ...inv, name: e.target.value })} /></Field>
           <Field label="역할"><select value={inv.role} onChange={(e) => setInv({ ...inv, role: e.target.value })}>{Object.entries(d.roles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           <div className="mact"><Btn onClick={() => setInv(null)}>취소</Btn><Btn kind="primary" disabled={!inv.loginId || !inv.name} onClick={create}>초대하기</Btn></div>
@@ -179,7 +179,7 @@ export function Account({ me, setMe }) {
   const on = (k) => (e) => setPw({ ...pw, [k]: e.target.value });
   return (
     <>
-      <Head crumb="설정 › 내 계정" title="내 계정" sub={`${me.name} · ${me.loginId} · ${me.roleName}`} />
+      <Head crumb="설정 › 내 계정" title="내 계정" sub={`${me.name}, ${me.loginId}, ${me.roleName}`} />
       <div className="grid">
         <Card t="비밀번호 바꾸기" className="span5">
           <Field label="지금 비밀번호"><input type="password" value={pw.current} onChange={on('current')} autoComplete="current-password" /></Field>

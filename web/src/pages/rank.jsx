@@ -121,8 +121,11 @@ function RankRules({ rules }) {
 function Rank() {
   const me = useMe();
   const [scope, setScope] = useState(RK.scope);
-  const [r] = useData(() => api('/rank?scope=' + scope), [scope]);
+  const kid = ME()?.role === 'kid';
+  const [r, err] = useData(() => (kid ? api('/rank?scope=' + scope) : null), [scope, kid]);
   const H = <Hdr t="이번 주 랭킹" />;
+  // 랭킹은 아이만 참여해요. 보호자나 불러오기 실패 때는 무한 로딩 대신 안내를 보여줘요
+  if (me && (!kid || err)) return <Screen h={H}><div className="mt16"><Empty img="p_think">{kid ? <>랭킹을 불러오지 못했어요<br />잠시 뒤에 다시 열어 주세요</> : <>랭킹은 아이만 참여해요<br />아이 화면에서 볼 수 있어요</>}</Empty></div></Screen>;
   if (!me || !r) return <Screen h={H}><Skel /></Screen>;
   const pick = (s) => { haptic(6); RK.scope = s; setScope(s); };
   const dl = scope === 'all' ? rankDelta(r) : null;

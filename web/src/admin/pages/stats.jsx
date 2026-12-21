@@ -13,7 +13,7 @@ export function QuizStats({ qs }) {
   if (err) return <ErrorBox err={err} retry={reload} />;
   const sel = d && (
     <select value={d.set?.id || ''} onChange={(e) => nav('/admin/quiz-stats?set=' + e.target.value, true)}>
-      {d.sets.map((s) => <option key={s.id} value={s.id}>{s.title} · {monthLabel(s.month)} · {band(s.age_band)}{s.status === 'archived' ? ' (보관)' : ''}</option>)}
+      {d.sets.map((s) => <option key={s.id} value={s.id}>{s.title}, {monthLabel(s.month)}, {band(s.age_band)}{s.status === 'archived' ? ' (보관)' : ''}</option>)}
     </select>
   );
   const head = <Head crumb="통계 › 퀴즈 성과" title="퀴즈 성과" right={<>{sel}{bar}</>} />;
@@ -103,7 +103,7 @@ export function UserStats() {
         <Card t="아이 레벨" className="span4">
           <Bars data={d.levels} label={(x) => (x.k >= 6 ? 'Lv.6+' : 'Lv.' + x.k)} h={180} color={C.purple} fmt={(v) => v + '명'} />
         </Card>
-        <Card t="가입 주별 재방문" className="span12" right={<small className="mute">가입한 주를 기준으로 k주 뒤에도 앱을 쓴 비율 · 최근 6주</small>}>
+        <Card t="가입 주별 재방문" className="span12" right={<small className="mute">가입한 주를 기준으로 k주 뒤에도 앱을 쓴 비율, 최근 6주</small>}>
           <Cohort rows={d.cohort} />
         </Card>
       </div>
@@ -119,7 +119,7 @@ export function LearnStats() {
   const [f, bar, q] = useStatFilter();
   const [d, err, reload] = useData(() => api('/stats/learning?' + q), [q]);
   if (err) return <ErrorBox err={err} retry={reload} />;
-  const head = <Head crumb="통계 › 학습·행동" title="학습·행동 통계" right={bar} />;
+  const head = <Head crumb="통계 › 학습과 행동" title="학습과 행동 통계" right={bar} />;
   if (!d) return <>{head}<Loading /></>;
   const b = d.ledger, det = d.detective, ql = d.quizLink, rq = d.requests;
   const rqTot = rq.status.reduce((s, x) => s + x.n, 0);
@@ -129,9 +129,9 @@ export function LearnStats() {
     <>
       {head}
       <div className="kpis">
-        <Kpi label="기입장 기록" value={n(b.n)} unit="건" sub={`${n(b.kids)}명 · 썼어요 ${n(b.spend_n)} · 받았어요 ${n(b.income_n)} · 모았어요 ${n(b.save_n)}`} />
+        <Kpi label="기입장 기록" value={n(b.n)} unit="건" sub={`${n(b.kids)}명, 썼어요 ${n(b.spend_n)}, 받았어요 ${n(b.income_n)}, 모았어요 ${n(b.save_n)}`} />
         <Kpi label="꼭 필요한 것 비율" value={b.needRate ?? '-'} unit={b.needRate != null ? '%' : ''} tip="'썼어요' 기록에서 아이가 직접 고른 '꼭 필요해요' 비율" sub={`평균 ${n(b.avg)}원`} />
-        <Kpi label="기분·한 줄 일기 남긴 기록" value={b.feelRate ?? '-'} unit={b.feelRate != null ? '%' : ''} sub={`사진 첨부 ${b.photoRate ?? 0}%`} />
+        <Kpi label="기분이나 한 줄 일기 남긴 기록" value={b.feelRate ?? '-'} unit={b.feelRate != null ? '%' : ''} sub={`사진 첨부 ${b.photoRate ?? 0}%`} />
         <Kpi label="꾸준히 기록하는 아이" value={n(b.steady)} unit="명" tip="최근 7일 중 4일 이상 기입장을 적은 아이" sub={`주간 일기 ${b.diaryRate ?? 0}%`} />
         <Kpi label="탐정 노트 적중률" value={det.hitRate ?? '-'} unit={det.hitRate != null ? '%' : ''} sub={`결과 나온 ${n(det.judged)}개`} />
       </div>
@@ -139,18 +139,18 @@ export function LearnStats() {
         <Card t="첫 기록 후 주차별 '꼭 필요한 것' 비율" className="span8"
           right={first != null && last != null && d.weeks.length > 1 ? <span className={cx('pill', last >= first ? 'green' : 'amber')}>{d.weeks.length}주차 {last >= first ? '+' : ''}{Math.round((last - first) * 10) / 10}%p</span> : null}>
           <Bars data={d.weeks} label={(x) => (x.w >= 8 ? '8주+' : x.w + '주차')} value={(x) => x.rate || 0} fmt={(v) => v + '%'} colorOf={() => C.green} />
-          <div className="cap">아이가 직접 적은 '썼어요' 기록 · 앱 안 날짜 기준이에요. 기록을 이어갈수록 꼭 필요한 곳에 쓰는 비율이 오르면 교육 효과가 있다고 볼 수 있어요.</div>
+          <div className="cap">아이가 직접 적은 '썼어요' 기록, 앱 안 날짜 기준이에요. 기록을 이어갈수록 꼭 필요한 곳에 쓰는 비율이 오르면 교육 효과가 있다고 볼 수 있어요.</div>
         </Card>
         <Card t="많이 쓴 곳 (카테고리)" className="span4">
           <HBars data={d.cats.map((c) => ({ k: c.k || '기타', v: c.n, sub: n(c.amt) + '원' }))} fmt={(v) => v + '건'} color={C.orange} />
         </Card>
         <Card t="용돈 부탁 카드 (용돈 요청)" className="span4" right={<small className="mute">{n(rqTot)}장</small>}>
           <Donut parts={['pending', 'approved', 'adjusted', 'received', 'rejected', 'canceled'].map((k, i) => ({ k: REQ[k], v: rq.status.find((g) => g.k === k)?.n || 0, color: [C.amber, C.green, C.teal, C.blue, C.red, C.gray][i] }))} size={120} center={n(rqTot) + '장'} />
-          <div className="cap">많이 쓴 이유: {rq.reasons.map((r) => `${r.k} ${r.n}`).join(' · ') || '-'}<br />거절 이유: {rq.rejects.map((r) => `${r.k} ${r.n}`).join(' · ') || '-'}</div>
+          <div className="cap">많이 쓴 이유: {rq.reasons.map((r) => `${r.k} ${r.n}`).join(', ') || '-'}<br />거절 이유: {rq.rejects.map((r) => `${r.k} ${r.n}`).join(', ') || '-'}</div>
         </Card>
         <Card t="저축 목표" className="span4">
           <Donut parts={['active', 'success', 'purchased', 'fail', 'abandoned'].map((k, i) => ({ k: GOAL[k], v: d.goals.find((g) => g.k === k)?.n || 0, color: [C.blue, C.green, C.teal, C.red, C.gray][i] }))} size={120} center={n(gTot) + '개'} />
-          <div className="cap">평균 목표 {n(d.goalAvg?.target)}원 · 평균 {n(d.goalAvg?.days)}일</div>
+          <div className="cap">평균 목표 {n(d.goalAvg?.target)}원, 평균 {n(d.goalAvg?.days)}일</div>
         </Card>
         <Card t="퀴즈 잘 푸는 아이는 소비도 다를까?" className="span4">
           {ql.good || ql.rest ? (
@@ -158,8 +158,8 @@ export function LearnStats() {
               { k: '퀴즈 70%↑', v: ql.good?.need ?? null, sub: ql.good ? ql.good.kids + '명' : '' },
               { k: '그 외', v: ql.rest?.need ?? null, sub: ql.rest ? ql.rest.kids + '명' : '' },
             ]} max={100} colorOf={(x) => (x.k === '그 외' ? C.gray : C.green)} />
-          ) : <Empty h={80} t="퀴즈 3문제·'썼어요' 기록 3건 이상인 아이가 아직 없어요" />}
-          <div className="cap">'꼭 필요한 것' 비율 비교 · 첫 시도 정답률 기준</div>
+          ) : <Empty h={80} t="퀴즈 3문제와 '썼어요' 기록 3건 이상인 아이가 아직 없어요" />}
+          <div className="cap">'꼭 필요한 것' 비율 비교, 첫 시도 정답률 기준</div>
         </Card>
         <Card t="모의 주식" className="span4">
           <HBars data={[

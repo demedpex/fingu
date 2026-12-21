@@ -32,7 +32,7 @@ export function Sets({ me, qs }) {
                   <td className={cx('r', s.tiles < 8 && 'warn')}>{s.tiles} / 8</td>
                   <td className="r">{s.players ? n(s.players) + '명' : '-'}</td>
                   <td className="r">{p(s.rate)}</td>
-                  <td className="mute">{s.updated_name || s.created_name || '시스템'} · {dt(s.updated_at)}</td>
+                  <td className="mute">{s.updated_name || s.created_name || '시스템'}, {dt(s.updated_at)}</td>
                   <td className="r" onClick={(e) => e.stopPropagation()}>
                     {s.players > 0 && <Btn className="sm" onClick={() => nav('/admin/quiz-stats?set=' + s.id)}>성과</Btn>}
                   </td>
@@ -43,7 +43,7 @@ export function Sets({ me, qs }) {
           </table>
         )}
       </Card>
-      <div className="note">앱의 아이는 <b>가족 날짜(앱 안의 달)까지 발행된 판 중 가장 최근 판</b>을 풀어요. 같은 달에 나이대 전용 판이 있으면 그 판이 '전체' 판보다 먼저예요. 같은 달·나이대에 새 판을 발행하면 이전 판은 자동으로 보관돼요.</div>
+      <div className="note">앱의 아이는 <b>가족 날짜(앱 안의 달)까지 발행된 판 중 가장 최근 판</b>을 풀어요. 같은 달에 나이대 전용 판이 있으면 그 판이 '전체' 판보다 먼저예요. 같은 달과 나이대에 새 판을 발행하면 이전 판은 자동으로 보관돼요.</div>
       {mk && <NewSet init={mk} sets={list || []} close={() => setMk(null)} />}
     </>
   );
@@ -60,13 +60,13 @@ function NewSet({ init, sets, close }) {
     <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="mbox wide">
         <h3>새 퀴즈판</h3>
-        <Field label="이름" hint="앱에는 보이지 않아요"><input value={f.title} onChange={set('title')} maxLength={40} placeholder="예) 2027년 1월 · 새해 저축 특집" autoFocus /></Field>
+        <Field label="이름" hint="앱에는 보이지 않아요"><input value={f.title} onChange={set('title')} maxLength={40} placeholder="예) 2027년 1월, 새해 저축 특집" autoFocus /></Field>
         <div className="row2">
           <Field label="적용 달"><input type="month" value={f.month} onChange={set('month')} /></Field>
           <Field label="대상 나이대"><select value={f.ageBand} onChange={set('ageBand')}><option value="">전체</option>{Object.entries(BANDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         </div>
         <Field label="문제 가져오기" hint="기존 판의 8문제를 복사해서 고쳐 쓸 수 있어요">
-          <select value={f.copyFrom} onChange={set('copyFrom')}><option value="">빈 판으로 시작</option>{sets.map((s) => <option key={s.id} value={s.id}>{s.title} ({monthLabel(s.month)} · {band(s.age_band)})</option>)}</select>
+          <select value={f.copyFrom} onChange={set('copyFrom')}><option value="">빈 판으로 시작</option>{sets.map((s) => <option key={s.id} value={s.id}>{s.title} ({monthLabel(s.month)}, {band(s.age_band)})</option>)}</select>
         </Field>
         <div className="mact"><Btn onClick={close}>취소</Btn><Btn kind="primary" disabled={!f.title.trim() || !f.month} onClick={go}>만들기</Btn></div>
       </div>
@@ -94,7 +94,7 @@ export function SetEdit({ me, id, qs }) {
   const canEdit = s && canDo(me, 'quiz.edit') && s.status !== 'archived' && (s.status !== 'published' || canDo(me, 'quiz.publish'));
   const save = run(async () => {
     const r = await api(`/sets/${id}/quiz`, form);
-    toast(r.problems?.length ? `저장했어요 · 빠진 내용: ${r.problems.join(', ')}` : '저장했어요', r.problems?.length ? 'warn' : 'ok');
+    toast(r.problems?.length ? `저장했어요, 빠진 내용: ${r.problems.join(', ')}` : '저장했어요', r.problems?.length ? 'warn' : 'ok');
     base.current = form; reload();
   });
   useEffect(() => {
@@ -119,19 +119,19 @@ export function SetEdit({ me, id, qs }) {
   const status = run(async (to) => {
     const M = {
       review: { title: '검수를 요청할까요?', body: '최고 관리자가 확인한 뒤 발행해요. 그동안에도 고칠 수 있어요.', ok: '검수 요청' },
-      published: { title: `${monthLabel(s.month)} · ${band(s.age_band)} 판으로 발행할까요?`, body: '같은 달·나이대에 발행된 판이 있으면 자동으로 보관돼요. 앱에 바로 반영돼요.', ok: '발행' },
+      published: { title: `${monthLabel(s.month)}, ${band(s.age_band)} 판으로 발행할까요?`, body: '같은 달과 나이대에 발행된 판이 있으면 자동으로 보관돼요. 앱에 바로 반영돼요.', ok: '발행' },
       draft: s.status === 'review' ? { title: '반려할까요?', input: 1, required: 1, placeholder: '반려 사유 (편집자에게 보여요)', ok: '반려', danger: 1 }
         : { title: '발행을 취소할까요?', body: '앱에서 이 판이 빠지고 이전 판이 보여요. 작성 중 상태로 돌아가요.', ok: '발행 취소', danger: 1 },
     }[to];
     if (dirty) return toast('먼저 이 칸을 저장해 주세요', 'warn');
     const r = await ask(M); if (!r) return;
     const out = await api(`/sets/${id}/status`, { to, memo: typeof r === 'string' ? r : undefined });
-    toast(to === 'published' ? `발행했어요${out.replaced ? ` · '${out.replaced.title}' 보관됨` : ''}` : to === 'review' ? '검수를 요청했어요' : '작성 중으로 돌렸어요');
+    toast(to === 'published' ? `발행했어요${out.replaced ? `, '${out.replaced.title}' 보관됨` : ''}` : to === 'review' ? '검수를 요청했어요' : '작성 중으로 돌렸어요');
     reload();
   });
   const takeBank = async (b) => {
     if ((dirty || row) && !(await ask({ title: `${tile}번 칸을 이 문제로 바꿀까요?`, body: '지금 칸의 내용을 예비 문제로 채워요. [이 칸 저장]을 눌러야 반영돼요.', ok: '채우기' }))) return;
-    setForm({ ...fromRow({ ...b, tile }), bankId: b.id }); setBank(false); setView('q'); toast('예비 문제로 채웠어요 · 저장해 주세요', 'warn');
+    setForm({ ...fromRow({ ...b, tile }), bankId: b.id }); setBank(false); setView('q'); toast('예비 문제로 채웠어요, 저장해 주세요', 'warn');
   };
   const clear = run(async () => {
     if (!(await ask({ title: `${tile}번 칸을 비울까요?`, body: '이 칸의 문제를 지워요. 되돌릴 수 없어요.', ok: '비우기', danger: 1 }))) return;
@@ -159,7 +159,7 @@ export function SetEdit({ me, id, qs }) {
     <>
       <Head crumb={<><a href="/admin/sets" onClick={(e) => { e.preventDefault(); nav('/admin/sets'); }}>콘텐츠 › 퀴즈판</a> › 편집</>}
         title={<span className="ttl" onClick={canEdit ? meta : undefined} title={canEdit ? '이름 바꾸기' : undefined}>{s.title}</span>}
-        sub={<><Status s={s.status} month={s.month} /> {monthLabel(s.month)} · {band(s.age_band)}</>} right={acts} />
+        sub={<><Status s={s.status} month={s.month} /> {monthLabel(s.month)}, {band(s.age_band)}</>} right={acts} />
       {s.status === 'draft' && s.memo && <div className="banner red">반려 사유: {s.memo}</div>}
       {s.status === 'review' && !pub && <div className="banner">검수 대기 중이에요. 최고 관리자가 발행하거나 반려해요.</div>}
       {s.status === 'published' && canEdit && <div className="banner amber">발행 중인 판이에요. 저장하면 앱에 바로 반영되고 감사 로그에 남아요.</div>}
@@ -179,7 +179,7 @@ export function SetEdit({ me, id, qs }) {
           })}
           <div className="tnote">앱 지도에서 1번 서울부터 8번 제주 순서로 여행해요. 8번은 보통 서술형 보너스 칸이에요.</div>
         </Card>
-        <Card t={<>{tile}번 도시 · {CITY[tile - 1]} {row?.answers > 0 && <small className="mute">· {n(row.answers)}번 풀었어요</small>}</>} className="tform"
+        <Card t={<>{tile}번 도시 {CITY[tile - 1]} {row?.answers > 0 && <small className="mute">({n(row.answers)}번 풀었어요)</small>}</>} className="tform"
           right={canEdit && <><Btn className="sm" onClick={() => setBank(true)}>예비 문제 가져오기</Btn>{row && s.status !== 'published' && !(row.answers > 0) && <Btn className="sm" onClick={clear}>칸 비우기</Btn>}<Btn kind="primary" className="sm" disabled={!dirty} onClick={save}>{dirty ? '이 칸 저장' : row ? '저장됨' : '저장'}</Btn></>}>
           <QuizForm f={form} set={setForm} cats={cats} ro={!canEdit} live={s.status === 'published'} answered={row?.answers > 0} onView={setView} />
         </Card>
@@ -212,7 +212,7 @@ function BankPick({ cur, close, take }) {
           {!list ? <Loading /> : rows.length ? rows.map((b) => (
             <button key={b.id} type="button" className="bpi" onClick={() => take(b)}>
               <img src={A(b.image || QIMG[b.category] || 'o_q')} alt="" />
-              <div><small>{b.category} · {KIND[b.kind]}{b.used ? ` · ${b.used}번 씀` : ''}</small><b>{b.question}</b>{b.memo && <em>{b.memo}</em>}</div>
+              <div><small>{b.category}, {KIND[b.kind]}{b.used ? `, ${b.used}번 씀` : ''}</small><b>{b.question}</b>{b.memo && <em>{b.memo}</em>}</div>
             </button>
           )) : <div className="cempty">조건에 맞는 예비 문제가 없어요</div>}
         </div>
@@ -243,7 +243,7 @@ export function QuizForm({ f, set, cats, ro, live, answered, onView }) {
       </Field>
       {f.kind === 'ox' && <Field label="정답"><Seg value={f.answer} onChange={(v) => up('answer', v)} items={[['O', 'O 맞아요'], ['X', 'X 아니에요']]} /></Field>}
       {f.kind === 'choice' && (
-        <Field label="보기" hint="정답 보기를 골라 주세요 · 2~4개">
+        <Field label="보기" hint="보기는 2~4개, 정답 보기를 골라 주세요">
           <div className="opts">
             {f.options.map((o, i) => (
               <div key={i} className={cx('opt', String(i) === String(f.answer) && 'right')}>
@@ -262,7 +262,7 @@ export function QuizForm({ f, set, cats, ro, live, answered, onView }) {
         <Field label="힌트" hint="처음 틀렸을 때 보여줘요 (선택)"><textarea rows={3} maxLength={120} value={f.hint} onChange={(e) => up('hint', e.target.value)} onFocus={() => onView('h')} placeholder="정답을 바로 말하지 말고 생각할 거리를 주세요" /></Field>
         <Field label="정답 설명"><textarea rows={3} maxLength={160} value={f.explanation} onChange={(e) => up('explanation', e.target.value)} onFocus={() => onView('a')} /></Field>
       </div>
-      <Field label="그림" hint="비우면 주제별 기본 그림 · 직접 올린 그림도 쓸 수 있어요">
+      <Field label="그림" hint="비우면 주제별 기본 그림, 직접 올린 그림도 쓸 수 있어요">
         <ImagePicker value={f.image} fallback={QIMG[f.category] || 'o_q'} onChange={(v) => up('image', v)} ro={ro} />
       </Field>
       {live && answered && <div className="banner amber sm">이미 아이들이 푼 문제예요. 정답을 바꾸면 예전 풀이 기록과 통계가 맞지 않을 수 있어요.</div>}
@@ -274,7 +274,7 @@ export function QuizForm({ f, set, cats, ro, live, answered, onView }) {
 const MAXPX = 600;
 export function shrink(file) {
   return new Promise((ok, no) => {
-    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return no(new Error('PNG·JPG·WEBP·GIF 그림만 올릴 수 있어요'));
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return no(new Error('PNG, JPG, WEBP, GIF 그림만 올릴 수 있어요'));
     if (file.size > 15 * 1024 * 1024) return no(new Error('15MB 이하 그림만 올릴 수 있어요'));
     const url = URL.createObjectURL(file), img = new Image();
     img.onerror = () => { URL.revokeObjectURL(url); no(new Error('그림을 읽을 수 없어요')); };
@@ -338,7 +338,7 @@ function ImagePicker({ value, fallback, onChange, ro }) {
             </label>
           )}
           {(list || []).filter((m) => m.active || m.key === value).map((m) => (
-            <button type="button" key={m.id} className={cx('upimg', value === m.key && 'on')} onClick={() => onChange(m.key)} title={`${m.title || m.name || '그림'}${m.active ? '' : ' (미사용)'} · ${m.w}×${m.h} · ${Math.round(m.bytes / 1024)}KB${m.used ? ` · ${m.used}개 문제에서 사용` : ''}`}>
+            <button type="button" key={m.id} className={cx('upimg', value === m.key && 'on')} onClick={() => onChange(m.key)} title={`${m.title || m.name || '그림'}${m.active ? '' : ' (미사용)'}, ${m.w}×${m.h}, ${Math.round(m.bytes / 1024)}KB${m.used ? `, ${m.used}개 문제에서 사용` : ''}`}>
               <img src={A(m.key)} alt="" loading="lazy" />
               {!ro && !m.used && value !== m.key && <span className="x" onClick={(e) => { e.stopPropagation(); del(m); }}>×</span>}
             </button>
@@ -346,7 +346,7 @@ function ImagePicker({ value, fallback, onChange, ro }) {
           {list && !list.length && ro && <div className="mute">올린 그림이 없어요</div>}
         </div>
       )}
-      {tab === 'up' && !ro && <div className="ihint">파일을 끌어다 놓거나 붙여넣기(⌘V)해도 돼요 · 배경이 투명한 PNG를 추천해요 · 600px 이하로 줄여서 저장해요</div>}
+      {tab === 'up' && !ro && <div className="ihint">파일을 끌어다 놓거나 붙여넣기(⌘V)해도 돼요, 배경이 투명한 PNG를 추천해요, 600px 이하로 줄여서 저장해요</div>}
     </div>
   );
 }
