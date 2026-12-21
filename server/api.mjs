@@ -467,7 +467,7 @@ async function photoGet(uid, id) {
   } finally { c.release(); }
 }
 
-/* ───────── 필요해요 카드 (용돈 요청 · 정보 전달용) / 용돈 줬어요 기록 ───────── */
+/* ───────── 용돈 부탁 카드 (용돈 요청 · 정보 전달용) / 용돈 줬어요 기록 ───────── */
 async function areqList(uid, qs) {
   const c = await pool.connect();
   try {
@@ -490,16 +490,16 @@ async function areqCreate(uid, b) {
     const needBy = DATE_RE.test(b.needBy || '') ? b.needBy : null;
     if (needBy && needBy < me.game_date) bad('필요한 날은 오늘 이후로 골라 주세요');
     const ps = await parentsOf(c, me.family_id);
-    if (!ps.length) bad('보호자와 연결해야 필요해요 카드를 보낼 수 있어요');
+    if (!ps.length) bad('보호자와 연결해야 용돈 부탁 카드를 보낼 수 있어요');
     if ((await q1(c, `SELECT count(*)::int n FROM allowance_requests WHERE kid_id = $1 AND status = 'pending'`, [me.id])).n >= 3) bad('답을 기다리는 카드가 3장 있어요. 답이 오면 다시 보내요');
     const r = await q1(c, `INSERT INTO allowance_requests (kid_id, family_id, amount, reason, memo, need_by, game_date) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
       [me.id, me.family_id, amount, reason, str(b.memo, 100) || null, needBy, me.game_date]);
     if (!ps.some((p) => !p.is_bot)) { // 체험용 자동 보호자: 바로 들어줘요
       await c.query(`UPDATE allowance_requests SET status = 'approved', decided_by = $2, decided_at = now(), reply = $3 WHERE id = $1`, [r.id, ps[0].id, '좋아, 잘 쓰고 기입장에 꼭 적어줘!']);
-      await giveRow(c, ps[0], me, amount, '필요해요 카드', reason, me.game_date, r.id);
+      await giveRow(c, ps[0], me, amount, '부탁한 용돈', reason, me.game_date, r.id);
       return { auto: true, from: nm(ps[0]) };
     }
-    await notifyParents(c, me.family_id, 'allow_req', `${ga(me.nickname)} 필요해요 카드를 보냈어요`, `${reason} · ${amount.toLocaleString()}원`, 'requests', me.game_date);
+    await notifyParents(c, me.family_id, 'allow_req', `${ga(me.nickname)} 용돈 부탁 카드를 보냈어요`, `${reason} · ${amount.toLocaleString()}원`, 'requests', me.game_date);
     return { auto: false, id: r.id };
   });
 }
@@ -515,13 +515,13 @@ async function areqDecide(uid, b, id) {
     if (act === 'reject') {
       const reason = str(b.reason, 30) || '다음에 이야기해보자';
       await c.query(`UPDATE allowance_requests SET status = 'rejected', reject_reason = $2, reply = $3, decided_by = $4, decided_at = now() WHERE id = $1`, [r.id, reason, reply, me.id]);
-      await notify(c, kid.id, 'allow_req', `${ga(nm(me))} 필요해요 카드에 답했어요`, `${reason}${reply ? ' · ' + reply : ''}`, 'requests', me.game_date);
+      await notify(c, kid.id, 'allow_req', `${ga(nm(me))} 용돈 부탁 카드에 답했어요`, `${reason}${reply ? ' · ' + reply : ''}`, 'requests', me.game_date);
     } else {
       const amt = act === 'adjust' ? int(b.amount, 100, r.amount, '금액') : r.amount;
       await c.query(`UPDATE allowance_requests SET status = $2, answer_amount = $3, reply = $4, decided_by = $5, decided_at = now() WHERE id = $1`,
         [r.id, act === 'adjust' ? 'adjusted' : 'approved', act === 'adjust' ? amt : null, reply, me.id]);
-      await giveRow(c, me, kid, amt, '필요해요 카드', r.reason, me.game_date, r.id);
-      await notify(c, kid.id, 'allow_req', act === 'adjust' ? `${ga(nm(me))} ${amt.toLocaleString()}원만 준대요` : `${ga(nm(me))} 필요해요 카드를 들어줬어요`, '받으면 기입장에 적어요', 'ledger', me.game_date);
+      await giveRow(c, me, kid, amt, '부탁한 용돈', r.reason, me.game_date, r.id);
+      await notify(c, kid.id, 'allow_req', act === 'adjust' ? `${ga(nm(me))} ${amt.toLocaleString()}원만 준대요` : `${ga(nm(me))} 용돈 부탁 카드를 들어줬어요`, '받으면 기입장에 적어요', 'ledger', me.game_date);
     }
     await mission(c, me.family_id, 'reply');
     return { ok: true };

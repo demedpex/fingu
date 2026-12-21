@@ -52,13 +52,13 @@ window.addEventListener('popstate', () => {
   doBack();
 });
 
-const PageHost = memo(function PageHost({ e, TabBar, Fab }) {
+const PageHost = memo(function PageHost({ e, TabBar, Fab, root }) {
   const def = PAGES[e.name];
   const C = def.C;
   return (
     <div className={cx('pg', def.dark && 'dark', def.full && 'full', e.cls, e.hid && 'hid')} data-page={e.name} aria-hidden={e.hid || e.leaving || undefined}>
       <C p={e.p} />
-      {def.tab && <TabBar on={def.tab} />}
+      {def.tab ? <TabBar on={def.tab} /> : def.sub && root && !e.modal ? <TabBar on={root} sub /> : null}
       {def.tab && def.fab !== false && <Fab />}
     </div>
   );
@@ -69,7 +69,8 @@ export function Navigator({ TabBar, Fab }) {
   const top = stack[stack.length - 1];
   const d = top && PAGES[top.name];
   if (meta()) meta().content = d?.dark ? '#0E1230' : d?.full ? '#348BFF' : '#F7F9FB';
-  return stack.map((e) => <PageHost key={e.k} e={e} TabBar={TabBar} Fab={Fab} />);
+  const root = stack[0] && PAGES[stack[0].name]?.tab; // 하위 화면에서도 하단 탭을 그대로 보여줘요
+  return stack.map((e) => <PageHost key={e.k} e={e} TabBar={TabBar} Fab={Fab} root={root} />);
 }
 
 /* ── iOS식 엣지 스와이프 뒤로가기 ── */

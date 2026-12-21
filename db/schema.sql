@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS ledger_photos (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 
--- 용돈 요청 → "필요해요 카드" (정보 전달용, 돈이 오가지 않음)
+-- 용돈 요청 → "용돈 부탁 카드" (정보 전달용, 돈이 오가지 않음)
 CREATE TABLE IF NOT EXISTS allowance_requests (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   kid_id        uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,

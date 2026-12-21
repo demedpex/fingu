@@ -252,7 +252,7 @@ export function Warp() {
       <div className="stars" />
       {w.phase !== 'ev' && <div className="clock"><span style={{ left: '50%', top: 8, transform: 'translateX(-50%)' }}>12</span><span style={{ right: 12, top: '50%', transform: 'translateY(-50%)' }}>3</span><span style={{ left: '50%', bottom: 8, transform: 'translateX(-50%)' }}>6</span><span style={{ left: 14, top: '50%', transform: 'translateY(-50%)' }}>9</span><i className="h" /><i className="m" /><b /></div>}
       <div className="dd" ref={dd}>{md(w.date)} ({dw(w.date)})</div>
-      <div className="lbl">{w.phase === 'ev' ? (w.n ? `${w.n}개의 일이 있었어요` : '조용히 지나갔어요') : '시간이 빠르게 흐르는 중…'}</div>
+      <div className="lbl">{w.phase === 'ev' ? (w.n ? `${w.n}개의 일이 있었어요` : '별일 없이 지나갔어요') : '시간이 빠르게 흐르는 중…'}</div>
       {w.phase === 'ev' && <div className="evs">{w.evs.map((e, i) => <div key={i} className="ev" style={{ animationDelay: i * 160 + 'ms' }}><Img n={e.icon} /><div>{e.text}<small>{md(e.date)}</small></div></div>)}
         <button className="btn mt8" style={{ animation: `pop .4s ${w.evs.length * 160 + 200}ms both` }} onClick={ok}>확인</button></div>}
     </div>
@@ -326,7 +326,7 @@ function Family() {
     if (c.length !== 6) return shake(cref.current);
     const r = await api('/family/join', { code: c });
     if (r.status === 'approved') await done();
-    else { toast('연결 요청을 보냈어요\n보호자가 승인하면 연결돼요', 'o_mail'); refresh(); }
+    else { toast('연결 요청을 보냈어요\n보호자가 수락하면 연결돼요', 'o_mail'); refresh(); }
   });
   const search = async () => {
     setErr(''); setFound(null);
@@ -347,7 +347,7 @@ function Family() {
   })();
   const cancel = (id) => run(async () => { await api(`/family/invites/${id}/cancel`, {}); toast('초대를 취소했어요'); refresh(); })();
   const unlink = (m) => run(async () => {
-    if (!(await confirmBox(`${m.nickname}${pp(m.nickname, '과', '와')} 연결을 끊을까요?`, '진행 중인 모으기는 그만두고\n모은 돈은 아이에게, 지원금은 보호자에게 돌아가요\n용돈 계약과 주식 탐정 허락도 끝나요', '연결 끊기', 'p_sad'))) return;
+    if (!(await confirmBox(`${m.nickname}${pp(m.nickname, '과', '와')} 연결을 끊을까요?`, '진행 중인 모으기는 끝나고\n모은 돈은 아이에게, 지원금은 보호자에게 돌아가요\n용돈 계약과 주식 탐정 허락도 끝나요', '연결 끊기', 'p_sad'))) return;
     await api('/family/unlink', { userId: m.id }); toast(`${m.nickname}${pp(m.nickname, '과', '와')} 연결을 끊었어요`); await loadMe(); refresh();
   })();
   if (!f || !me) return <Screen h={<Hdr t="가족 연결" />}><Skel /></Screen>;
@@ -368,7 +368,7 @@ function Family() {
           {parent && <div className="cap mt8">아이가 여러 명이면 모두 연결해서 한 번에 관리할 수 있어요</div>}
           {!parent && !linked && <div className="cap mt8">보호자와 연결하면 용돈 요청 · 모으기 · 용돈 계약서 · 주식 탐정을 함께 할 수 있어요</div>}</div>
         {linked ? <div className="card mt12"><div className="sub">보호자와 연결돼 있어요. 다른 가족으로 옮기려면 보호자가 먼저 연결을 끊어야 해요.</div></div> : <>
-          <div className="card mt12"><div className="h3">아이디로 찾기</div><div className="sub mt4">{parent ? '아이 아이디를 입력하고 초대를 보내요. 아이가 수락하면 연결돼요' : '보호자 아이디를 입력하고 연결을 요청해요. 보호자가 승인하면 연결돼요'}</div>
+          <div className="card mt12"><div className="h3">아이디로 찾기</div><div className="sub mt4">{parent ? '아이 아이디를 입력하고 초대를 보내요. 아이가 수락하면 연결돼요' : '보호자 아이디를 입력하고 연결을 요청해요. 보호자가 수락하면 연결돼요'}</div>
             <div className="srch mt12"><input ref={qref} className="inp" placeholder="아이디" autoCapitalize="off" autoComplete="off" value={q} onChange={(e) => { setQ(e.target.value); setErr(''); setFound(null); }} onKeyDown={(e) => e.key === 'Enter' && search()} /><button className="btn sm" onClick={search}>찾기</button></div>
             {err && <div className="cap mt8" style={{ color: 'var(--red,#F25555)' }}>{err}</div>}
             {found && <div className="row found mt12"><Ava m={found} /><div className="grow"><b>{found.nickname}</b><div className="cap">{found.role === 'kid' ? '아이' : '보호자'}</div></div><button className="btn xs" onClick={ask}>{parent ? '초대하기' : '연결 요청'}</button></div>}
@@ -645,12 +645,12 @@ export const sharedPages = {
   role: { C: Role },
   profile: { C: Profile },
   login: { C: Login },
-  noti: { C: Noti },
-  family: { C: Family },
-  contract: { C: Contract },
-  items: { C: Items },
-  diary: { C: Diary },
-  badges: { C: Badges },
-  promo: { C: Promo },
+  noti: { C: Noti, sub: true },
+  family: { C: Family, sub: true },
+  contract: { C: Contract, sub: true },
+  items: { C: Items, sub: true },
+  diary: { C: Diary, sub: true },
+  badges: { C: Badges, sub: true },
+  promo: { C: Promo, sub: true },
 };
 export { useCurKid };

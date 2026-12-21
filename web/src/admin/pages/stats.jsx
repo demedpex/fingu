@@ -144,7 +144,7 @@ export function LearnStats() {
         <Card t="많이 쓴 곳 (카테고리)" className="span4">
           <HBars data={d.cats.map((c) => ({ k: c.k || '기타', v: c.n, sub: n(c.amt) + '원' }))} fmt={(v) => v + '건'} color={C.orange} />
         </Card>
-        <Card t="필요해요 카드 (용돈 요청)" className="span4" right={<small className="mute">{n(rqTot)}장</small>}>
+        <Card t="용돈 부탁 카드 (용돈 요청)" className="span4" right={<small className="mute">{n(rqTot)}장</small>}>
           <Donut parts={['pending', 'approved', 'adjusted', 'received', 'rejected', 'canceled'].map((k, i) => ({ k: REQ[k], v: rq.status.find((g) => g.k === k)?.n || 0, color: [C.amber, C.green, C.teal, C.blue, C.red, C.gray][i] }))} size={120} center={n(rqTot) + '장'} />
           <div className="cap">많이 쓴 이유: {rq.reasons.map((r) => `${r.k} ${r.n}`).join(' · ') || '-'}<br />거절 이유: {rq.rejects.map((r) => `${r.k} ${r.n}`).join(' · ') || '-'}</div>
         </Card>

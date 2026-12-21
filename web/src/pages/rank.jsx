@@ -170,4 +170,4 @@ export const rankSheet = () => sheet(({ close }) => {
     <button className="btn gray mt16" onClick={() => close()}>닫기</button></>;
 });
 
-export const rankPages = { rank: { C: Rank } };
+export const rankPages = { rank: { C: Rank, sub: true } };

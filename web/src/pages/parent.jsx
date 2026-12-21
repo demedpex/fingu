@@ -1,4 +1,4 @@
-// 보호자 화면: 홈 · 기입장(기록 · 모으기 · 필요해요 카드) · 레포트 · 더보기
+// 보호자 화면: 홈 · 기입장(기록 · 모으기 · 용돈 부탁 카드) · 레포트 · 더보기
 import { useRef, useState } from 'react';
 import { A, api, useMe, ME, kidsOf, curKid, curKidStore, useCurKid, won, pp, md, cx, refresh, useData, run, statusLabel, haptic } from '../lib/core';
 import { go } from '../lib/nav';
@@ -7,12 +7,12 @@ import { Img, Ico, TopBar, Hdr, Say, Empty, Chev, Count, Skel, Screen, Jar, Donu
 import { sparks, floatText, rel, center, coinFly, flyEmoji, bump, stickerBurst, hearts, peek } from '../lib/fx';
 import { MoreMenu, CYC } from './shared';
 import { GoalRow, Missions } from './kid';
-import { LedgerBody, RequestsBody, giveSheet, moodImg } from './ledger';
+import { LedgerBody, RequestsBody, giveSheet, moodImg, MoneyFlow } from './ledger';
 import { CARDS, CUSTOM, cardOf, CardCover, CheerCard } from '../lib/cheer';
 
 const RE_EMO = ['👍', '❤️', '👏', '🤔'];
 const RE_IMG = { '👍': 'i_like', '🤔': 'e_think', '❤️': 'r_heart', '👏': 'o_clap', '😮': 'e_wow' };
-const MISSIONS_PARENT = [['give', '준 용돈 기록하기', 'give'], ['reply', '필요해요 카드에 답하기', 'requests'], ['contract', '용돈 계약서 쓰기', 'contract'], ['link', '가족 코드로 연결하기', 'family'], ['time', '시간 여행 해보기', null]];
+const MISSIONS_PARENT = [['give', '준 용돈 기록하기', 'give'], ['reply', '용돈 부탁 카드에 답하기', 'requests'], ['contract', '용돈 계약서 쓰기', 'contract'], ['link', '가족 코드로 연결하기', 'family'], ['time', '시간 여행 해보기', null]];
 
 function KidSel() {
   const me = useMe(), k = useCurKid(), ks = kidsOf(me);
@@ -54,10 +54,10 @@ function PHome() {
       <div className="pad stg home"><KidSel />
         <div className="card mt12" id="kidcard" style={{ background: 'linear-gradient(135deg,#FFF6D8,#FFE9F6)' }}><div className="lvc"><div className="ava" style={{ background: '#fff' }}><span className="clip"><Img n={k.avatar} /></span><span className="lv">Lv.{k.level}</span></div>
           <div className="grow"><div className="cap">{k.title || ''}</div><div className="h2">{k.nickname}{k.is_bot && <span className="chip" style={{ verticalAlign: 'middle', marginLeft: 6 }}>체험용</span>}</div><div className="mt4" style={{ fontWeight: 800 }}>이번 주 쓴 돈 <span className="org">{won(lg.sum.spend + lg.sum.goal_spend)}원</span></div></div></div>
-          <div className="lg-hsum mt12"><div><span>받은 돈</span><b className="blue">+{won(lg.sum.income)}</b></div><div><span>기록한 날</span><b>{new Set(lg.entries.map((e) => e.date)).size}일</b></div><div><span>남은 돈(기록)</span><b>{won(lg.left)}</b></div></div>
+          <div className="mt12"><MoneyFlow s={lg.sum} left={lg.left} home /></div>
           <div className="allow"><button className="btn sm shine" onClick={giveSheet}>용돈 줬어요</button><button className="btn sm white" onClick={() => go('p_ledger', { sub: 'ledger' }, 'tab')}>기입장 보기</button></div>
           <div className="cap mt8">핀구에서는 돈이 오가지 않아요. 직접 준 용돈을 기록하면 아이가 기입장에 적어요.</div></div>
-        {pend.length > 0 && <div className="noti mt12 tap" onClick={() => go('p_ledger', { sub: 'req' }, 'tab')}><span className="nn"><Img n="o_mail" /></span><div className="grow"><b>필요해요 카드 {pend.length}장이 왔어요</b><div className="cap">{pend[0].reason} · {won(pend[0].amount)}원</div></div><Chev /></div>}
+        {pend.length > 0 && <div className="noti mt12 tap" onClick={() => go('p_ledger', { sub: 'req' }, 'tab')}><span className="nn"><Img n="o_mail" /></span><div className="grow"><b>아이가 용돈을 부탁했어요 ({pend.length}건)</b><div className="cap">{pend[0].reason} · {won(pend[0].amount)}원</div></div><Chev /></div>}
         <div className="card mt12 mockc"><div className="row"><Img n="p_det_mag" style={{ width: 46 }} /><div className="grow"><div className="cap"><span className="mockb">모의투자</span>핀구탐정용</div>
             {first ? <b style={{ fontSize: 16 }}>아직 허락 전이에요</b> : <b style={{ fontSize: 18 }}><Count n={k.mock_balance || 0} id={'km' + k.id} />원</b>}</div>
           {!rq && <button className="btn sm org" onClick={mockCharge}>{first ? '허락하기' : '채워주기'}</button>}</div>
@@ -67,7 +67,7 @@ function PHome() {
         <div className="card mt12 row"><div className="grow"><div className="cap">용돈 약속</div><b style={{ fontSize: 16 }}>{ct?.status === 'signed' ? '약속한 날마다 알려드려요' : '용돈 계약서로 약속해요'}</b></div>
           <button className={cx('chip', ct?.status === 'signed' ? 'bl' : 'ye', ct?.status === 'proposed' && 'wig')} onClick={() => go('contract')}>{ct ? (ct.status === 'signed' ? `${CYC[ct.cycle]} ${won(ct.amount)}원 계약 중` : ct.status === 'proposed' ? '아이 제안 도착!' : '서명 대기') : '계약서 쓰기'}</button></div>
         {req.map((g) => <div key={g.id} className="noti mt12 tap" onClick={() => go('p_ledger', { sub: 'moa' }, 'tab')}><span className="nn"><Img n={g.icon || 'o_piggy'} /></span><div className="grow"><b>'{g.name}' 모으기 승인 요청</b><div className="cap">목표 {won(g.target)}원<i className="sep" />보태줘 {won(g.pending_change?.helpRequest || 0)}원</div></div><Chev /></div>)}
-        <div className="between mt24"><b className="h3">최근 기입장</b><span className="cap">반응을 남겨주세요</span></div>
+        <div className="between mt24"><b className="h3">최근 기입장</b><span className="cap">반응을 남겨 주세요</span></div>
         <div className="card mt8" style={{ padding: '4px 16px' }}><div className="list">{recent.length ? recent.map((p) => { const cur = emo[p.id] ?? p.emoji; return (
           <div key={p.id} className="it"><div className="ico"><Img n={p.icon || (p.kind === 'income' ? 'o_coins' : p.kind === 'save' ? 'o_piggycoin' : 'o_basket')} /></div><div className="grow" style={{ minWidth: 0 }}><b style={{ fontSize: 14 }}>{p.item}{p.mood && <Img n={moodImg(p.mood)} className="ici" />}</b><div className="cap">{md(p.date)}<i className="sep" />{p.kind === 'spend' ? <span className={p.need_want === 'need' ? 'blue' : 'org'}>{p.need_want === 'need' ? '필요해' : '갖고 싶어'}</span> : p.kind === 'income' ? '받았어요' : '모았어요'}<i className="sep" />{p.kind === 'spend' ? '-' : p.kind === 'income' ? '+' : ''}{won(p.amount)}원</div></div>
             <div className="emo">{RE_EMO.map((e) => <button key={e} className={cur === e ? 'sel' : ''} onClick={(ev) => react(p, e, ev)}><Img n={RE_IMG[e]} /></button>)}</div></div>); }) : <div className="cap center" style={{ padding: 18 }}>이번 주에는 아직 기록이 없어요</div>}</div></div>
@@ -112,7 +112,7 @@ function PMoaBody() {
       </div>
   );
 }
-/* ── 기입장 탭 (보호자): 아이 기록 · 모으기 · 필요해요 카드 ── */
+/* ── 기입장 탭 (보호자): 아이 기록 · 모으기 · 용돈 부탁 카드 ── */
 let P_SUB = 'ledger';
 function PLedger({ p }) {
   const k = useCurKid();
@@ -123,7 +123,7 @@ function PLedger({ p }) {
   if (!k) return <Screen h={<TopBar title="기입장" />}><div className="pad"><Empty img="p_family">아직 연결된 아이가 없어요</Empty><button className="btn" onClick={() => go('family')}>가족 코드로 연결하기</button></div></Screen>;
   return (
     <Screen h={<TopBar title="기입장" />} foot={sub === 'ledger' ? <button className="btn big shine" onClick={giveSheet}>용돈 줬어요 기록하기</button> : null}>
-      <div className="pad"><KidSel /><div className="tabs2 lg-sub">{[['ledger', `${k.nickname}의 기입장`], ['moa', '모으기'], ['req', '필요해요 카드']].map(([x, l]) => <button key={x} className={sub === x ? 'on' : ''} onClick={() => { haptic(5); setSub(x); }}>{l}{x === 'req' && n > 0 && <i className="dot" />}</button>)}</div></div>
+      <div className="pad"><KidSel /><div className="tabs2 lg-sub">{[['ledger', `${k.nickname}의 기입장`], ['moa', '모으기'], ['req', '용돈 부탁']].map(([x, l]) => <button key={x} className={sub === x ? 'on' : ''} onClick={() => { haptic(5); setSub(x); }}>{l}{x === 'req' && n > 0 && <i className="dot" />}</button>)}</div></div>
       {sub === 'ledger' ? <div className="pad stg" key={'l' + k.id}><LedgerBody kidId={k.id} /></div> : sub === 'moa' ? <PMoaBody key={'m' + k.id} /> : <div className="pad stg" key={'r' + k.id}><RequestsBody kidId={k.id} /></div>}
     </Screen>
   );
@@ -374,7 +374,7 @@ function PMore() { return <Screen h={<TopBar title="더보기" />}><MoreMenu /><
 export const parentPages = {
   p_home: { C: PHome, tab: 'p_home' },
   p_ledger: { C: PLedger, tab: 'p_ledger' },
-  p_goal: { C: PGoal },
+  p_goal: { C: PGoal, sub: true },
   p_report: { C: PReport, tab: 'p_report' },
   p_more: { C: PMore, tab: 'p_more' },
 };

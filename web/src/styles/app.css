@@ -459,3 +459,58 @@
 .rp-rec b{display:block;font-size:19px;font-weight:900;color:var(--sky)}
 .rp-rec span{display:block;font-size:11.5px;color:var(--g500);font-weight:700;margin-top:2px}
 .pg:has(.foot) .fab{bottom:calc(168px + var(--sb,0px))}
+
+/* ── 받았어? 배너 · 주간 일기 배너 ── */
+.gv{position:relative;overflow:hidden;border-radius:24px;padding:18px 18px 16px;background:linear-gradient(140deg,#FFE27A 0%,#FFC94D 55%,#FFB547 100%);box-shadow:0 10px 24px -10px rgba(255,170,40,.6)}
+.gv-o{position:absolute;border-radius:50%;background:rgba(255,255,255,.28);pointer-events:none}
+.gv-o.o1{width:150px;height:150px;right:-40px;top:-60px}.gv-o.o2{width:90px;height:90px;left:-30px;bottom:-40px;background:rgba(255,255,255,.18)}
+.gv-sp{position:absolute;right:112px;top:16px;width:22px;opacity:.9;animation:bob 2.4s ease-in-out infinite}
+.gv-top{position:relative;display:flex;align-items:center;gap:8px}
+.gv-tag{font-size:12.5px;font-weight:900;color:#B86A00;background:#fff;border-radius:99px;padding:4px 10px}
+.gv-from{font-size:15px;font-weight:900;color:#5A3A00}
+.gv-mid{position:relative;display:flex;align-items:center;justify-content:space-between;margin-top:2px}
+.gv-amt{font-size:18px;font-weight:900;color:#3B2600}.gv-amt b{font-size:38px;letter-spacing:-.03em;margin-right:2px}
+.gv-img{width:84px;height:84px;object-fit:contain;margin:-14px -4px -10px 0;filter:drop-shadow(0 6px 8px rgba(160,90,0,.25))}
+.gv-memo{position:relative;font-size:13.5px;font-weight:700;color:#6B4A10;margin-top:2px}
+.gv-btns{position:relative;display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin-top:12px}
+.gv-btns .btn{height:46px;font-size:15.5px}
+.gv-btns .btn.white{background:rgba(255,255,255,.85);color:#7A5200}
+.dyb{position:relative;overflow:hidden;width:100%;display:flex;align-items:center;gap:12px;text-align:left;border-radius:24px;padding:16px 16px 16px 12px;background:linear-gradient(140deg,#9C7BFF,#C78BFF 60%,#FF9BD2);color:#fff;box-shadow:0 10px 24px -10px rgba(140,90,255,.55)}
+.dyb-img{width:62px;height:62px;object-fit:contain;flex:none;position:relative;filter:drop-shadow(0 4px 6px rgba(60,20,140,.3))}
+.dyb .grow{position:relative;min-width:0}
+.dyb-tag{display:inline-block;font-size:11.5px;font-weight:900;background:rgba(255,255,255,.25);border-radius:99px;padding:2px 9px}
+.dyb b{display:block;font-size:17px;font-weight:900;margin-top:4px}
+.dyb-s{display:block;font-size:12.5px;font-weight:700;opacity:.9;margin-top:2px}
+.dyb-exp{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;background:#fff;color:#8A5CFF;border-radius:16px;padding:6px 10px;font-weight:900;font-size:17px;line-height:1.1}
+.dyb-exp small{font-size:10.5px;font-weight:800}
+
+/* ── 돈 흐름 (받은 · 쓴 · 남은/모은) ── */
+.mf-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mf-t{display:flex;flex-direction:column;align-items:center;padding:10px 4px 10px;border-radius:18px}
+.mf-t img{width:38px;height:38px;object-fit:contain}
+.mf-t span{font-size:12px;font-weight:800;margin-top:2px;opacity:.8}
+.mf-t b{font-size:16.5px;font-weight:900;letter-spacing:-.02em;margin-top:1px}
+.mf-t.in{background:#E6F1FF;color:#1F6FE0}.mf-t.out{background:#FFEDE6;color:#E2572F}.mf-t.sv{background:#E4F7EC;color:#24995A}.mf-t.lf{background:#F1EBFF;color:#7A4FE0}
+.mf-bar{display:flex;height:14px;border-radius:99px;background:var(--g100);overflow:hidden;margin-top:12px;gap:2px}
+.mf-bar i{display:block;height:100%;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.mf-bar i:first-child{border-radius:99px 0 0 99px}.mf-bar i:last-child{border-radius:0 99px 99px 0}.mf-bar i:only-child{border-radius:99px}
+.mf-bar .out,.mf-leg .out{background:#FF8A65}.mf-bar .sv,.mf-leg .sv{background:#52C17F}.mf-bar .lf,.mf-leg .lf{background:#9C7BFF}
+.mf-bar em{flex:1;font-style:normal;font-size:10.5px;font-weight:700;color:var(--g500);text-align:center;line-height:14px}
+.mf-leg{display:flex;justify-content:center;gap:12px;margin-top:8px;font-size:11.5px;font-weight:700;color:var(--g500)}
+.mf-leg span{display:flex;align-items:center;gap:4px}.mf-leg i{width:8px;height:8px;border-radius:3px}
+
+/* ── 기입장 화면 ── */
+.lg-hero{position:relative;overflow:hidden;border-radius:24px;padding:18px 18px 16px;background:linear-gradient(140deg,#348BFF,#5AA2FF 55%,#8FC1FF);color:#fff;box-shadow:0 12px 26px -12px rgba(52,139,255,.6)}
+.lg-hero-top{position:relative;display:flex;align-items:center;justify-content:space-between}
+.lg-hero-top em{font-style:normal;font-size:14px;font-weight:800;opacity:.9;display:block}
+.lg-hero-top b{font-size:32px;font-weight:900;letter-spacing:-.03em;display:block;margin-top:2px}
+.lg-hero-top small{font-size:11.5px;opacity:.8;display:block}
+.lg-hero-top img{width:76px;height:76px;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(0,40,120,.25))}
+.lg-hero .lg-streak{position:relative;background:rgba(255,255,255,.95)}
+.lg-day{display:flex;align-items:center;gap:6px;margin:18px 4px 8px}
+.lg-day b{font-size:14.5px;font-weight:900}.lg-day .chip{height:22px;font-size:11.5px}
+.lg-day em{margin-left:auto;font-style:normal;font-size:12.5px;font-weight:700;color:var(--g500)}
+.lg-it .ico{border-radius:14px}
+.lg-tile{border-radius:20px;box-shadow:var(--sh)}
+.lg-tile.a{background:linear-gradient(150deg,#FFF3D6,#fff 75%)}.lg-tile.b{background:linear-gradient(150deg,#F1EBFF,#fff 75%)}
+@media (prefers-reduced-motion:reduce){.gv-sp{animation:none}.mf-bar i{transition:none}}

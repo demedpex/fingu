@@ -509,7 +509,7 @@ export async function mediaGet(id) {
 const RU = `(SELECT u.* FROM users u JOIN families f ON f.id = u.family_id WHERE NOT u.is_bot AND (NOT $1::bool OR NOT f.is_demo))`;
 const DAY = (col) => `(${col} AT TIME ZONE 'Asia/Seoul')::date`;
 const TODAY = `(now() AT TIME ZONE 'Asia/Seoul')::date`;
-// 활동 기록: 접속·퀴즈·기입장·일기·경험치·필요해요 카드
+// 활동 기록: 접속·퀴즈·기입장·일기·경험치·용돈 부탁 카드
 const ACT = `(SELECT user_id AS uid, created_at AS t FROM exp_events
   UNION ALL SELECT user_id, created_at FROM quiz_answers
   UNION ALL SELECT kid_id, created_at FROM ledger_entries
@@ -685,7 +685,7 @@ async function learnStats(a, qs) {
     // 앱 안 날짜 기준 첫 기록 후 주차별 '꼭 필요한 것' 비율 — 교육 효과
     const weeks = await qa(c, `WITH p AS (SELECT p.*, min(p.entry_date) OVER (PARTITION BY p.kid_id) AS f FROM ledger_entries p JOIN ${RU} u ON u.id = p.kid_id WHERE ${SP})
       SELECT least((entry_date - f) / 7 + 1, 8) AS w, count(*)::int n, count(*) FILTER (WHERE need_want = 'need')::int need FROM p GROUP BY 1 ORDER BY 1`, [ex]);
-    // 필요해요 카드 (용돈 요청)와 보호자 답
+    // 용돈 부탁 카드 (용돈 요청)와 보호자 답
     const reqs = await qa(c, `SELECT r.status k, count(*)::int n FROM allowance_requests r JOIN ${RU} u ON u.id = r.kid_id WHERE r.created_at > now() - make_interval(days => $2::int) GROUP BY 1`, [ex, days]);
     const rejects = await qa(c, `SELECT r.reject_reason k, count(*)::int n FROM allowance_requests r JOIN ${RU} u ON u.id = r.kid_id WHERE r.status = 'rejected' AND r.reject_reason IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 5`, [ex]);
     const reqReasons = await qa(c, `SELECT r.reason k, count(*)::int n FROM allowance_requests r JOIN ${RU} u ON u.id = r.kid_id GROUP BY 1 ORDER BY 2 DESC LIMIT 6`, [ex]);

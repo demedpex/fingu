@@ -9,7 +9,7 @@ import { gotExp } from '../lib/game';
 import { MoreMenu, MOODS, needParent } from './shared';
 import { cardOf, CardCover, CheerCard } from '../lib/cheer';
 import { RankMini } from './rank';
-import { GiveCards, newEntry } from './ledger';
+import { GiveCards, newEntry, MoneyFlow } from './ledger';
 
 const MISSIONS_KID = [['ledger', '용돈기입장에 첫 기록 남기기', 'ledger'], ['quiz', '금융 퀴즈 1개 풀기', 'k_quiz'], ['goal', '모으기 목표 만들기', 'moa'], ['contract', '용돈 계약서 쓰기', 'contract'], ['stock', '핀구탐정 사건 해결하기', 'k_stock'], ['time', '시간 여행 해보기', null], ['diary', '주간 일기 쓰기', 'diary'], ['streak7', '7일 연속 기입장 적기', 'ledger']];
 export const QCOLORS = ['#348BFF', '#FF7A5A', '#BA67EC', '#52C17F', '#FFB020', '#F25555', '#2EB8B8', '#FF6FCF'];
@@ -58,7 +58,7 @@ export function Missions({ me, list, onAct }) {
 function Hello({ me, quizLeft, goal }) {
   const h = new Date().getHours(), nm = me.user.nickname;
   const hi = h < 11 ? '좋은 아침이야' : h < 17 ? '반가워' : h < 21 ? '오늘 하루 어땠어?' : '잘 자기 전에 잠깐!';
-  const tips = [quizLeft ? `오늘 퀴즈 ${quizLeft}개가 기다리고 있어!` : '오늘 퀴즈를 다 풀었네! 대단해', goal ? `'${goal.name}'까지 조금씩 모아 보자` : '갖고 싶은 게 생기면 모으기를 시작해 봐', '돈을 쓰면 바로 기입장에 적어 봐요', '하루 한 번 기록하면 경험치를 더 받아요'];
+  const tips = [quizLeft ? `오늘 퀴즈 ${quizLeft}개가 기다리고 있어!` : '오늘 퀴즈를 다 풀었네! 대단해', goal ? `'${goal.name}'까지 조금씩 모아 보자` : '갖고 싶은 게 생기면 모으기를 시작해 봐', '돈을 쓰면 바로 기입장에 적어 봐요', '오늘 처음 적으면 경험치를 더 받아요'];
   const [i, setI] = useState(0), ref = useRef();
   useEffect(() => { const t = setInterval(() => setI((x) => (x + 1) % tips.length), 5000); return () => clearInterval(t); }, [tips.length]);
   const poke = () => { haptic(8); const el = ref.current; el.classList.remove('jmp'); void el.offsetWidth; el.classList.add('jmp'); hearts(rel(el), 3); setI((x) => (x + 1) % tips.length); };
@@ -90,15 +90,16 @@ const missionGo = (to) => (!to ? actions.timeSheet() : to === 'ledger' ? go('k_l
 
 function KHome() {
   const me = useMe();
-  const [d] = useData(() => Promise.all([api('/quiz'), api('/goals'), api('/contract'), api('/rank').catch(() => null), api('/ledger')]));
+  const [d] = useData(() => Promise.all([api('/quiz'), api('/goals'), api('/contract'), api('/rank').catch(() => null), api('/ledger'), api('/diary').catch(() => null)]));
   if (!me || !d) return <Screen h={<TopBar />}><Skel /></Screen>;
-  const [quiz, goals, ct, rank, lg] = d;
+  const [quiz, goals, ct, rank, lg, dy] = d;
   const todo = quiz.filter((q) => !q.correct), act = goals.filter((g) => ['active', 'requested', 'success'].includes(g.status));
   return (
     <Screen h={<TopBar />}>
       <div className="pad stg home">
         <Hello me={me} quizLeft={todo.length} goal={act[0]} />
         <GiveCards gives={lg.gives} />
+        <DiaryBanner dy={dy} gd={me.family.gameDate} />
         <LedgerCard me={me} lg={lg} />
         <div className="mt12"><LvCard me={me} /></div>
         <RankMini r={rank} />
@@ -138,15 +139,32 @@ export function MoaBody() {
   );
 }
 function KMoa() { return <Screen h={<Hdr t="모으기" />}><MoaBody /></Screen>; }
+/* 홈: 주간 일기를 쓸 때가 되면 띄워요 (지난주를 안 썼거나, 이번 주 목~일요일에 기록이 있을 때) */
+function DiaryBanner({ dy, gd }) {
+  if (!dy || dy.written || !dy.sum?.n) return null;
+  const last = dy.weekEnd < gd, wd = new Date(gd + 'T00:00:00Z').getUTCDay();
+  if (!last && ![4, 5, 6, 0].includes(wd)) return null;
+  return (
+    <button className="dyb tap mt12" onClick={() => go('diary')}>
+      <i className="gv-o o1" /><i className="gv-o o2" />
+      <Img n="o_diary" className="dyb-img bob" />
+      <div className="grow"><span className="dyb-tag">{last ? '지난주 일기' : '이번 주 일기'}</span>
+        <b>{last ? '지난주 일기를 아직 안 썼어!' : '일기 쓸 시간이야!'}</b>
+        <span className="dyb-s">적은 기록 {dy.sum.n}개로 한 주를 돌아봐요</span></div>
+      <span className="dyb-exp">+40<small>경험치</small></span>
+    </button>
+  );
+}
 /* 홈: 오늘의 기입장 */
 function LedgerCard({ me, lg }) {
   const today = lg.entries.filter((e) => e.date === lg.gameDate).length;
   return (
-    <div className="card lg-home">
-      <div className="row" style={{ gap: 12 }}><Img n="o_notes" className="bob" style={{ width: 54 }} /><div className="grow"><div className="cap">{me.user.nickname}의 용돈기입장</div><b className="h3">{today ? `오늘 ${today}개 적었어요` : '오늘은 아직 안 적었어요'}</b></div>
+    <div className="card lg-home mt12">
+      <div className="row" style={{ gap: 12 }}><Img n="o_notes" className="bob" style={{ width: 54 }} /><div className="grow"><div className="cap">{me.user.nickname}의 용돈기입장</div><b className="h3">{today ? `오늘 ${today}개 적었어요` : '오늘은 아직 안 적었어'}</b></div>
         {lg.streak > 0 && <span className="chip ye"><Img n="r_fire" className="ici" />{lg.streak}일</span>}</div>
-      <div className="lg-hsum mt12"><div><span>이번 주 받은 돈</span><b className="blue">+{won(lg.sum.income)}</b></div><div><span>이번 주 쓴 돈</span><b className="org">{lg.sum.spend + lg.sum.goal_spend ? '-' : ''}{won(lg.sum.spend + lg.sum.goal_spend)}</b></div><div><span>남은 돈</span><b>{won(lg.left)}</b></div></div>
-      <div className="btns mt12"><button className="btn gray" onClick={() => go('requests')}>필요해요 카드</button><button className="btn shine" onClick={() => newEntry()}>기입장 적기</button></div>
+      <div className="cap mt12" style={{ fontWeight: 800 }}>이번 주 내 돈</div>
+      <div className="mt8"><MoneyFlow s={lg.sum} left={lg.left} home /></div>
+      <div className="btns mt16"><button className="btn gray" onClick={() => go('requests')}>용돈 부탁</button><button className="btn shine" onClick={() => newEntry()}>기입장 적기</button></div>
     </div>
   );
 }
@@ -167,7 +185,7 @@ function GoalNew() {
       const r = await api('/goals', { name: f.name, target: f.target, days: f.days, help: f.help, productId: f.pid || null, category: f.cat, icon: f.icon });
       Object.keys(GF).forEach((k) => delete GF[k]);
       if (r.autoApprovedBy) await celebrate({ img: 'p_rich', kind: 'money', title: '모으기 시작!', sub: `${r.autoApprovedBy}가 바로 승인했어요${r.help_amount ? `\n${won(r.help_amount)}원을 보태준대요` : ''}` });
-      else toast('승인 요청을 보냈어요!', 'o_mail');
+      else toast('보호자에게 보냈어요!', 'o_mail');
       back();
     } finally { setBusy(false); }
   });
@@ -188,11 +206,11 @@ function GoalNew() {
       <Pad fld="target" max={2000000} /></>,
     <><Q t={<>언제까지<br />모아볼까?</>} s={`하루에 ${won(per)}원씩 모으면 돼요`} />
       <div className="wz-days">{[[7, '일주일'], [14, '2주'], [30, '한 달'], [60, '두 달']].map(([d, l]) => <button key={d} className={cx('tap', f.days === d && 'sel')} onClick={() => { set({ days: d }); haptic(); }}><b>{d}일</b><span>{l}</span></button>)}</div></>,
-    <><Q t={<>보호자에게<br />도움을 받을까?</>} s={`목표의 절반(${won(half)}원)까지 요청할 수 있어요`} />
+    <><Q t={<>보호자에게<br />도움을 받을까?</>} s={`목표의 절반(${won(half)}원)까지 보태 달라고 할 수 있어요`} />
       <div className="wz-amt sm"><b className={cx(!f.help && 'ph')}>{won(f.help)}</b>원</div>
-      <div className="amt-q">{[[0, '안 받을래'], [1000, '1천원'], [5000, '5천원'], [half, '절반']].map(([v, l]) => <button key={l} onClick={() => set({ help: Math.min(half, v) })}>{l}</button>)}</div>
+      <div className="amt-q">{[[0, '혼자 모을래'], [1000, '1천원'], [5000, '5천원'], [half, '절반']].map(([v, l]) => <button key={l} onClick={() => set({ help: Math.min(half, v) })}>{l}</button>)}</div>
       <Pad fld="help" max={half} /></>,
-    <><Q t={<>이렇게<br />모아볼게요!</>} s="보호자가 승인하면 바로 시작돼요" />
+    <><Q t={<>이렇게<br />모아볼게요!</>} s="보호자가 좋다고 하면 바로 시작돼요" />
       <div className="wz-sum"><Img n={f.icon} className="pop" style={{ width: 96, margin: '0 auto' }} /><div className="h2 center mt8">{f.name || '이름 없음'}</div>
         <div className="wz-kv"><span>목표 금액</span><b>{won(f.target)}원</b></div><div className="wz-kv"><span>기간</span><b>{f.days}일</b></div><div className="wz-kv"><span>보호자가 보태줄 돈</span><b>{won(f.help)}원</b></div><div className="wz-kv hl"><span>하루에 모을 돈</span><b className="blue">{won(per)}원</b></div></div></>,
   ];
@@ -264,7 +282,7 @@ async function askStart() {
   if (!(await confirmBox('보호자에게 허락 받을까?', '보호자가 허락하고 모의투자금을 주면\n주식 탐정을 시작할 수 있어요', '허락 요청하기', 'p_det_mag'))) return;
   const r = await api('/stock/ask', {});
   if (r.auto) { await celebrate({ img: 'p_det_mag', kind: 'love', title: '주식 탐정 시작!', sub: `${r.from}${pp(r.from, '이', '가')} 허락하고\n모의투자금 ${won(r.amount)}원을 줬어요`, btn: '수사 시작' }); refresh(); }
-  else { toast('보호자에게 허락을 요청했어요', 'i_letter'); refresh(); }
+  else { toast('보호자에게 허락해 달라고 했어요', 'i_letter'); refresh(); }
 }
 const AMTS = [10000, 30000, 50000];
 const askRefill = () => sheet(({ close }) => {
@@ -273,7 +291,7 @@ const askRefill = () => sheet(({ close }) => {
   const send = run(async () => {
     const r = await api('/stock/ask', a); close();
     if (r.auto) { await celebrate({ img: 'p_det_mag', kind: 'love', title: '다시 채웠어요!', sub: `${r.from}${pp(r.from, '이', '가')} 일기를 읽고\n모의투자금 ${won(r.amount)}원을 줬어요`, btn: '좋아요' }); }
-    else toast('보호자에게 일기와 요청을 보냈어요', 'i_letter');
+    else toast('보호자에게 일기와 부탁을 보냈어요', 'i_letter');
     refresh();
   });
   return (<><div className="np-head"><Img n="o_diary" className="pop" /><div><div className="np-t">투자 일기 쓰고 채워달라고 하기</div><div className="np-s">보호자가 일기를 읽고 모의투자금을 줘요</div></div></div>
@@ -325,7 +343,7 @@ function CaseRow({ c, s }) {
   };
   return (
     <div className={cx('case sm tap mt12', lock && 'lockd')} style={{ backgroundImage: `url(/assets/${c.seq % 2 ? 'bg_det_room' : 'bg_case'}.jpg)` }} onClick={tap}>
-      {n ? <span className={cx('seal', c.notes.some((x) => x.success) && 'win')}>{!c.closed ? '결과 대기' : c.notes.some((x) => x.success) ? '해결' : '실패'}</span> : lvLock && <span className="lvseal"><Img n="i_lock" />Lv.{c.unlock_level}</span>}
+      {n ? <span className={cx('seal', c.notes.some((x) => x.success) && 'win')}>{!c.closed ? '결과 기다리는 중' : c.notes.some((x) => x.success) ? '해결' : '실패'}</span> : lvLock && <span className="lvseal"><Img n="i_lock" />Lv.{c.unlock_level}</span>}
       <div className="ct"><span className="row" style={{ gap: 6 }}><span className="chip wh">사건 {c.seq}</span><span className={cx('dfc', 'd' + dn)}>{dl} {'★'.repeat(dn)}</span></span><b>{c.title}</b><div className="cap" style={{ color: '#D8DEF5' }}>{st}</div></div></div>);
 }
 function KCases() {
@@ -674,12 +692,12 @@ function KMore() { return <Screen h={<TopBar title="더보기" />}><MoreMenu /><
 
 export const kidPages = {
   k_home: { C: KHome, tab: 'k_home' },
-  k_moa: { C: KMoa },
+  k_moa: { C: KMoa, sub: true },
   goal_new: { C: GoalNew },
-  goal: { C: Goal },
+  goal: { C: Goal, sub: true },
   k_stock: { C: KStock, tab: 'k_stock', dark: true },
   case: { C: Case, dark: true },
-  k_cases: { C: KCases, dark: true },
+  k_cases: { C: KCases, dark: true, sub: true },
   k_quiz: { C: KQuiz, tab: 'k_quiz' },
   quiz: { C: Quiz },
   k_more: { C: KMore, tab: 'k_more' },

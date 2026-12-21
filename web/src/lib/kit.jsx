@@ -84,7 +84,7 @@ const TABS = {
   parent: [['홈', 'home', 'p_home'], ['기입장', 'ledger', 'p_ledger'], ['레포트', 'report', 'p_report'], ['더보기', 'more', 'p_more']],
 };
 let lastInd = null;
-export function TabBar({ on }) {
+export function TabBar({ on, sub }) {
   const me = useMe();
   const nav = useRef(), ind = useRef();
   const t = TABS[isKid(me) ? 'kid' : 'parent'];
@@ -99,7 +99,7 @@ export function TabBar({ on }) {
   return (
     <nav className="tabbar" ref={nav}>
       {t.map(([l, ic, pg]) => (
-        <button key={pg} className={pg === on ? 'on' : ''} onClick={(e) => { if (pg !== on) return go(pg, {}, 'tab'); e.currentTarget.closest('.pg')?.querySelector('.body')?.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+        <button key={pg} className={pg === on ? 'on' : ''} onClick={(e) => { if (pg !== on || sub) return go(pg, {}, 'tab'); e.currentTarget.closest('.pg')?.querySelector('.body')?.scrollTo({ top: 0, behavior: 'smooth' }); }}>
           <Ico n={ic} />{l}{(pg === 'k_more' || pg === 'p_more') && me?.unread > 0 && <i className="dot" />}
         </button>
       ))}
