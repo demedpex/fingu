@@ -41,7 +41,7 @@ export function Ico({ n, size }) {
 }
 const Clock = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9.5" /><path className="hand2" d="M12 12V7" /><path className="hand" d="M12 12h4" /></svg>;
 
-export const Img = ({ n, className, style, ...r }) => <img src={A(n)} className={className} style={style} alt="" draggable={false} {...r} />;
+export const Img = ({ n, className, style, ...r }) => <img src={A(n)} className={className} style={style} alt="" decoding="async" draggable={false} {...r} />;
 
 /* 영상(있으면) + 포스터 이미지 폴백 */
 export function Vid({ n, poster, className, style }) {
