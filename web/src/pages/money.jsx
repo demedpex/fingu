@@ -83,10 +83,11 @@ function quickPop(ok, title, sub) {
 // 두 문제 끝 → 설명 팝업
 const explain = (m, ok, first, last) => sheet(({ close }) => (
   <div className="mz-det">
-    <div className="center"><Img n={ok ? 'p_jump' : 'p_think'} className="pop mz-pimg" /><div className={cx('h2', ok ? 'grn' : 'org')}>{ok ? (first ? '정답이야!' : '힌트 보고 맞혔어!') : `아쉬워! 정답은 ${m.who}`}</div></div>
-    <div className="mz-rt mt12"><b>{label(m)}</b><span>{m.year}년</span></div>
-    <div className="mz-who"><em>{m.wk === P ? '그려진 사람' : '그려진 그림'}</em><b>{m.who}</b></div>
-    <p className="mz-story">{m.story}</p>
+    <div className={cx('mz-res', ok ? 'ok' : 'no')}><Img n={ok ? 'p_jump' : 'p_think'} /><b>{ok ? (first ? '정답이야!' : '힌트 보고 맞혔어!') : '아쉬워! 정답을 알려줄게'}</b></div>
+    <div className="mz-wc mt12">
+      <div className="mz-wc-top"><div className="grow"><em>{m.wk === P ? '그려진 사람' : '그려진 그림'}</em><b>{m.who}</b><span>{label(m)} · {m.year}년</span></div><Bill m={m} /></div>
+      <p>{m.story}</p>
+    </div>
     <div className="mz-fun"><Img n="p_think" /><div><em>신기한 점</em><p>{m.fun}</p></div></div>
     <button className="btn big mt16" onClick={() => close()}>{last ? '결과 보기' : '다음 돈 보기'}</button>
   </div>
