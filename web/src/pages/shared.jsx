@@ -574,16 +574,22 @@ function DiaryBody() {
   const setT = (i) => { haptic(6); DT.tab = i; setTab(i); };
   const pane = {
     week: (<>
+      {kidMe ? (write
+        ? <button className="dyb tap mb12" onClick={() => setT(1)}><i className="gv-o o1" /><i className="gv-o o2" /><Img n="o_diary" className="dyb-img bob" />
+            <div className="grow"><span className="dyb-tag">{W} 일기</span><b>{W} 일기를 써 볼까?</b><span className="dyb-s">기분이랑 잘한 소비를 적어 봐</span></div><span className="dyb-exp">+40<small>경험치</small></span></button>
+        : <button className="dyb done tap mb12" onClick={() => setT(2)}><i className="gv-o o1" /><i className="gv-o o2" /><Img n="p_book" className="dyb-img" />
+            <div className="grow"><span className="dyb-tag">{W} 일기</span><b>{W} 일기는 다 썼어!</b><span className="dyb-s">누르면 지난 일기에서 다시 볼 수 있어요</span></div><span className="dyb-ok">✓</span></button>)
+        : <div className={cx('dyb mb12', d.written && 'done')}><i className="gv-o o1" /><i className="gv-o o2" /><Img n={d.written ? 'p_book' : 'o_diary'} className="dyb-img" />
+            <div className="grow"><span className="dyb-tag">{W} 일기</span><b>{d.written ? '아이가 일기를 다 썼어요' : '아직 일기를 쓰지 않았어요'}</b><span className="dyb-s">{d.written ? '지난 일기에서 읽고 반응을 남겨 주세요' : '쓰면 알림으로 알려드려요'}</span></div></div>}
       <div className="card dw-sum">
-        <div className="between"><b className="h3">{md(d.weekStart)} ~ {md(d.weekEnd)}</b><span className="chip bl">{d.items.length}건</span></div>
+        <div className="between"><b className="h3">{md(d.weekStart)} ~ {md(d.weekEnd)}</b><span className="chip bl">쓴 돈 {d.items.length}번</span></div>
         <div className="wk mt16">{days.map((x, i) => <div key={x} className={d.items.some((it) => it.game_date === x) ? 'has' : ''} style={{ animationDelay: i * 60 + 'ms' }}>{DOW[(i + 1) % 7]}</div>)}</div>
         <div className="dw-total"><span>{W} 쓴 돈</span><b><Count n={total} />원</b></div>
         <div className="between dw-leg mt8"><span>받은 돈 +{won(d.sum?.income || 0)}원</span><span>모은 돈 {won(d.sum?.save || 0)}원</span></div>
         {total > 0 && <><div className="hbar mt12"><HB w={need / total * 100} c="var(--sky)" /><HB w={(total - need) / total * 100} c="var(--orange)" /></div><div className="between dw-leg mt8"><span><i style={{ background: 'var(--sky)' }} />필요해 {won(need)}원</span><span><i style={{ background: 'var(--orange)' }} />갖고 싶어 {won(total - need)}원</span></div></>}
       </div>
-      <div className="h3 mt24">{W} 기입장에 적은 쓴 돈</div>
-      <div className="card mt12 list" style={{ padding: '4px 18px' }}>{d.items.length ? d.items.map((it, i) => <div key={i} className="it"><div className="ico"><Img n={it.image || 'o_basket'} /></div><div className="grow"><b style={{ fontSize: 15 }}>{it.name}</b><div className="cap">{md(it.game_date)}<i className="sep" />{it.need_want === 'need' ? '필요해' : '갖고 싶어'}</div></div><b>-{won(it.price)}</b></div>) : <div className="cap center" style={{ padding: 20 }}>{W}에는 기입장에 적은 쓴 돈이 없어요</div>}</div>
-      {write && <button className="btn big mt20" onClick={() => setT(1)}>{W} 일기 쓰러 가기</button>}
+      <div className="h3 mt24">{W}에 쓴 돈</div>
+      <div className="card mt12 list" style={{ padding: '4px 18px' }}>{d.items.length ? d.items.map((it, i) => <div key={i} className="it"><div className="ico"><Img n={it.image || 'o_basket'} /></div><div className="grow"><b style={{ fontSize: 15 }}>{it.name}</b><div className="cap">{md(it.game_date)}<i className="sep" />{it.need_want === 'need' ? '필요해' : '갖고 싶어'}</div></div><b>-{won(it.price)}</b></div>) : <div className="cap center" style={{ padding: 20 }}>{W}에는 쓴 돈 기록이 없어요</div>}</div>
     </>),
     write: write ? (<>
       <div className="dw-q">{W} 기분은 어땠어?</div>

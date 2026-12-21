@@ -503,7 +503,7 @@ async function areqCreate(uid, b) {
     return { auto: false, id: r.id };
   });
 }
-const REQ_REJECT = ['이번 주 용돈으로 해보자', '지금은 꼭 필요하지 않아 보여', '모으기로 같이 모아보자', '다음에 이야기해보자', '이미 비슷한 걸 샀어'];
+const REQ_REJECT = ['받은 용돈으로 사 보자', '지금 꼭 필요한 건 아닌 것 같아', '같이 모아서 사 보자', '비슷한 게 이미 있어', '조금 더 생각해 보고 다시 얘기하자'];
 async function areqDecide(uid, b, id) {
   return tx(async (c) => {
     const me = await ctx(c, uid); needRole(me, 'parent');
@@ -513,7 +513,7 @@ async function areqDecide(uid, b, id) {
     const reply = str(b.reply, 200) || null;
     const kid = await q1(c, 'SELECT * FROM users WHERE id = $1', [r.kid_id]);
     if (act === 'reject') {
-      const reason = str(b.reason, 30) || '다음에 이야기해보자';
+      const reason = str(b.reason, 30) || '조금 더 생각해 보고 다시 얘기하자';
       await c.query(`UPDATE allowance_requests SET status = 'rejected', reject_reason = $2, reply = $3, decided_by = $4, decided_at = now() WHERE id = $1`, [r.id, reason, reply, me.id]);
       await notify(c, kid.id, 'allow_req', `${ga(nm(me))} 용돈 부탁 카드에 답했어요`, `${reason}${reply ? ' · ' + reply : ''}`, 'requests', me.game_date);
     } else {

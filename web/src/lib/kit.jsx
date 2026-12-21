@@ -141,8 +141,8 @@ export function Count({ n, from, id, fmt = won }) {
   return <span ref={ref}>{fmt(prev.current)}</span>;
 }
 
-export function Say({ img = 'p_main', children, style }) {
-  return <div className="row" style={{ alignItems: 'flex-end', gap: 10, ...style }}><Img n={img} className="bob" style={{ width: 64, flex: 'none' }} /><div className="say grow">{children}</div></div>;
+export function Say({ img = 'p_main', t, children, style }) {
+  return <div className="say-w" style={style}><Img n={img} className="bob say-p" /><div className="say grow">{t && <b className="say-t">{t}</b>}{children}</div></div>;
 }
 export const Empty = ({ img = 'p_think', children }) => <div className="empty"><Img n={img} />{children}</div>;
 export const Chev = () => <Ico n="chev" />;
