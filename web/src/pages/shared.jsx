@@ -118,7 +118,7 @@ function Role() {
         <div className="sub center mt12">개인정보 없이 아이디와 비밀번호만 만들어요<br />가족은 가입 후 아이디로 연결해요</div>
         <div className="who mt28">
           <button className={role === 'kid' ? 'sel' : ''} onClick={(e) => pick('kid', e)}><div className="ci" style={{ background: '#E6F0FF' }}><Img n="p_main" /></div><b>아이</b><span>용돈을 관리하고<br />주식과 퀴즈로 배워요</span></button>
-          <button className={role === 'parent' ? 'sel' : ''} onClick={(e) => pick('parent', e)}><div className="ci" style={{ background: '#FFF3D6' }}><Img n="p_family" /></div><b>보호자</b><span>용돈 보내기 · 승인<br />레포트</span></button>
+          <button className={role === 'parent' ? 'sel' : ''} onClick={(e) => pick('parent', e)}><div className="ci" style={{ background: '#FFF3D6' }}><Img n="p_family" /></div><b>보호자</b><span>용돈 보내기와 승인<br />레포트</span></button>
         </div>
         <div className="rsay mt28" key={role}>
           <Img n={role === 'parent' ? 'p_hug' : role === 'kid' ? 'p_thumb' : 'p_wave'} className="pop" />
@@ -263,11 +263,11 @@ export function Warp() {
 const LINK = { ledger: () => (isKid() ? ['k_ledger', { sub: 'ledger' }] : ['p_ledger', { sub: 'ledger' }]), requests: () => (isKid() ? 'requests' : ['p_ledger', { sub: 'req' }]), moa: () => (isKid() ? ['k_ledger', { sub: 'moa' }] : ['p_ledger', { sub: 'moa' }]), stock: 'k_stock', diary: 'diary', contract: 'contract', family: 'family', kid: 'p_home', quiz: 'k_quiz', rank: () => (isKid() ? 'rank' : 'p_home'), more: 'items' };
 const NOTI_IMG = { welcome: 'p_wave', allowance: 'o_money', allow_req: 'o_mail', ledger: 'o_notes', give: 'o_money', purchase: 'o_basket', reaction: 'r_heart', contract: 'o_notes', goal: 'o_piggy', goal_req: 'o_piggy', cheer: 'o_mail', stock_result: 'o_chart', diary_due: 'o_diary', diary: 'o_diary', level_up: 'r_lvup', link: 'p_family', link_request: 'p_family', link_invite: 'p_family', mock_req: 'p_det_mag', mock_charge: 'p_det_mag', mock_nudge: 'p_det_mag', rank: 'r_trophy' };
 const NOTI_CAT = [
-  ['money', '용돈·기입장', 'o_money', ['ledger', 'give', 'allowance', 'allow_req', 'purchase', 'reaction', 'contract', 'diary', 'diary_due']],
+  ['money', '용돈과 기입장', 'o_money', ['ledger', 'give', 'allowance', 'allow_req', 'purchase', 'reaction', 'contract', 'diary', 'diary_due']],
   ['moa', '모으기', 'o_piggy', ['goal', 'goal_req', 'cheer']],
   ['stock', '핀구탐정', 'p_det_mag', ['stock_result', 'mock_req', 'mock_charge', 'mock_nudge']],
   ['family', '가족', 'p_family', ['link', 'link_request', 'link_invite', 'welcome']],
-  ['etc', '성장·기타', 'r_lvup', []],
+  ['etc', '성장, 기타', 'r_lvup', []],
 ];
 const notiCat = (t) => (NOTI_CAT.find((c) => c[3].includes(t)) || NOTI_CAT[4])[0];
 function Noti() {
@@ -366,7 +366,7 @@ function Family() {
             <b className="grow">{m.nickname}{m.id === me.user.id && <> <span className="chip bl" style={{ height: 22 }}>나</span></>}</b>{m.is_bot && <span className="chip">체험용</span>}<span className="cap">{m.role === 'kid' ? '아이' : '보호자'}</span>
             {parent && m.role === 'kid' && !m.is_bot && <button className="btn xs gray" style={{ marginLeft: 8 }} onClick={() => unlink(m)}>연결 끊기</button>}</div>))}</div>
           {parent && <div className="cap mt8">아이가 여러 명이면 모두 연결해서 한 번에 관리할 수 있어요</div>}
-          {!parent && !linked && <div className="cap mt8">보호자와 연결하면 용돈 요청 · 모으기 · 용돈 계약서 · 주식 탐정을 함께 할 수 있어요</div>}</div>
+          {!parent && !linked && <div className="cap mt8">보호자와 연결하면 용돈 요청, 모으기, 용돈 계약서, 주식 탐정을 함께 할 수 있어요</div>}</div>
         {linked ? <div className="card mt12"><div className="sub">보호자와 연결돼 있어요. 다른 가족으로 옮기려면 보호자가 먼저 연결을 끊어야 해요.</div></div> : <>
           <div className="card mt12"><div className="h3">아이디로 찾기</div><div className="sub mt4">{parent ? '아이 아이디를 입력하고 초대를 보내요. 아이가 수락하면 연결돼요' : '보호자 아이디를 입력하고 연결을 요청해요. 보호자가 수락하면 연결돼요'}</div>
             <div className="srch mt12"><input ref={qref} className="inp" placeholder="아이디" autoCapitalize="off" autoComplete="off" value={q} onChange={(e) => { setQ(e.target.value); setErr(''); setFound(null); }} onKeyDown={(e) => e.key === 'Enter' && search()} /><button className="btn sm" onClick={search}>찾기</button></div>
@@ -378,7 +378,7 @@ function Family() {
           <div className="card mt12 center"><div className="h3">가족 코드 보내기</div><div className="sub mt4">{parent ? '아이에게 코드를 알려주면 우리 가족으로 연결돼요' : '보호자에게 코드를 알려주면 연결돼요'}</div>
             <div className="mt16">{code ? <><div className="code6">{code.split('').map((c, i) => <span key={i} style={{ animationDelay: i * 80 + 'ms' }}>{c}</span>)}</div><div className="cap mt12">24시간 동안 쓸 수 있어요</div></> : <button className="btn sm" onClick={make}>코드 만들기</button>}</div></div>
           <div className="card mt12"><div className="h3">코드로 연결하기</div><div className="sub mt4">{parent ? '다른 가족에게 받은 6자리 코드를 입력해요' : '보호자에게 받은 6자리 코드를 입력해요'}</div>
-            <input ref={cref} className="codein mt12" maxLength={6} placeholder="······" autoComplete="off" value={cin} onChange={(e) => setCin(e.target.value.toUpperCase())} /><button className="btn mt12" onClick={join}>연결 요청</button></div>
+            <input ref={cref} className="codein mt12" maxLength={6} placeholder="6자리 코드" autoComplete="off" value={cin} onChange={(e) => setCin(e.target.value.toUpperCase())} /><button className="btn mt12" onClick={join}>연결 요청</button></div>
         </>}
       </div>
     </Screen>
@@ -459,7 +459,7 @@ function Items() {
   return (
     <Screen h={<Hdr t="캐릭터 꾸미기" />}>
       <div className="pad"><div className="center"><div className="avstage"><div className="spot" /><Img key={me.user.avatar + pv} n={me.user.avatar} className="bob pop avimg" /></div>
-        <div className="chip ye mt12">Lv.{me.level.level} · {me.user.title}</div></div><div className="card mt16"><LvProgress L={me.level} /></div>
+        <div className="chip ye mt12">Lv.{me.level.level} {me.user.title}</div></div><div className="card mt16"><LvProgress L={me.level} /></div>
         <div className="seg mt24">{['캐릭터', '칭호'].map((t, i) => <button key={t} className={it === i ? 'on' : ''} onClick={() => { haptic(6); setIt(i); }}>{t} {i ? ti.length : av.length}</button>)}</div>
         {it === 0 ? <div className="g3 mt16 stg" key="a">{av.map((i) => (
           <button key={i.id} className={cx('card tap center itm', i.equipped && 'eq', !i.unlocked && 'lk')} onClick={(e) => equip(i, e)}>
@@ -477,7 +477,7 @@ function Promo() {
     <Screen h={<Hdr t="핀구 소개 영상" />}>
       <div className="pad">
         <div className="promov"><video src="/promo.mp4" poster="/promo_poster.jpg" controls playsInline preload="metadata" /></div>
-        <div className="card mt12"><div className="h3">게임처럼 배우는 우리 아이 첫 금융</div><div className="cap mt4">용돈 · 소비 · 저축 · 투자를 아이가 직접 해보며 배우고, 보호자는 보내고 · 허락하고 · 리포트로 확인해요.</div></div>
+        <div className="card mt12"><div className="h3">게임처럼 배우는 우리 아이 첫 금융</div><div className="cap mt4">용돈, 소비, 저축, 투자를 아이가 직접 해보며 배우고, 보호자는 보내고, 허락하고, 리포트로 확인해요.</div></div>
         <button className="btn mt12" onClick={() => window.open('/guide', '_blank')}>사용 가이드 보기</button>
       </div>
     </Screen>
@@ -512,7 +512,7 @@ export function MoreMenu() {
         {me.members.some((m) => m.is_bot) && <Row img="p_hug" t="다른 가족 입장으로 보기" onClick={switchRole} />}
         <Row img="o_calendar" t="시간 여행" onClick={() => actions.timeSheet()} />
         <Row img="p_party" t="핀구 소개 영상" onClick={() => go('promo')} />
-        <Row img="p_book" t="핀구 소개 · 사용 가이드" onClick={() => window.open('/guide', '_blank')} />
+        <Row img="p_book" t="핀구 소개와 사용 가이드" onClick={() => window.open('/guide', '_blank')} />
         <Row img="o_report" t="화면설계서 보기" onClick={() => window.open('/spec', '_blank')} />
         <Row img="p_wave" t="로그아웃" onClick={resetDemo} />
       </div>

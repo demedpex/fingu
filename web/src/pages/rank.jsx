@@ -34,7 +34,7 @@ export function RankMini({ r }) {
     <button className="card tap mt12 rkmini" onClick={() => go('rank')}>
       <span className="rki"><Img n={r.me?.rk <= 3 ? CROWN[r.me.rk - 1] : 'r_trophy'} /></span>
       <div className="grow"><div className="cap">이번 주 랭킹</div>
-        {r.me ? <b><em>{r.me.rk}위</em> · {r.points}점</b> : <b>아직 순위가 없어요</b>}
+        {r.me ? <b><em>{r.me.rk}위</em>, {r.points}점</b> : <b>아직 순위가 없어요</b>}
         <div className="cap rks">{r.me?.rk === 1 ? '1위예요! 끝까지 지켜 봐요' : nextText(r) || '활동하면 점수가 쌓여요'}</div></div>
       {dl && <span className={cx('rkd', dl.c)}>{dl.c === 'up' ? '▲ ' + (r.prev.rank - r.me.rk) : dl.c === 'new' ? 'NEW' : dl.c === 'same' ? '−' : '▼ ' + (r.me.rk - r.prev.rank)}</span>}
       <Chev />
@@ -107,7 +107,7 @@ function RankRules({ rules }) {
   const toggle = () => { haptic(6); setOpen(!open); };
   return (
     <div className="card mt16 rkrules">
-      <button className="rkrh" onClick={toggle}><div className="grow"><b className="h3">점수 모으는 법</b><div className="cap mt4">오늘 <b className="sky">{today}점</b> 모았어요 · 하루 최대 {max}점</div></div><span className={cx('rkcv', open && 'up')}><Chev /></span></button>
+      <button className="rkrh" onClick={toggle}><div className="grow"><b className="h3">점수 모으는 법</b><div className="cap mt4">오늘 <b className="sky">{today}점</b> 모았어요 (하루 최대 {max}점)</div></div><span className={cx('rkcv', open && 'up')}><Chev /></span></button>
       {!open && <div className="cap mt12">{left.length ? '지금 하면 좋은 활동' : '오늘 점수를 다 모았어요! 내일 또 만나요'}</div>}
       {list.map((x) => (
         <div key={x.k} className={cx('rr', x.today >= x.cap && 'full')}><Img n={x.img} /><div className="grow"><div className="between"><b>{x.name}</b><span className="pp">+{x.pt}점</span></div>
@@ -147,7 +147,7 @@ function Rank() {
           {!inTop && r.me && <div className="card mt8 rklist"><div className="rkgap">⋯</div><Row x={r.me} /></div>}
         </> : <Empty img="p_think">아직 점수를 모은 친구가 없어요{'\n'}첫 번째 주인공이 돼 봐요!</Empty>}
         {Rules}
-        {r.trophies.length > 0 && <div className="card mt12"><b className="h3">내 트로피</b><div className="rktro mt12">{r.trophies.map((t) => <div key={t.week}><Img n={MEDAL[t.rank - 1]} /><b>{t.rank}등</b><span className="cap">{md(t.week)} 주 · {t.points}점</span></div>)}</div></div>}
+        {r.trophies.length > 0 && <div className="card mt12"><b className="h3">내 트로피</b><div className="rktro mt12">{r.trophies.map((t) => <div key={t.week}><Img n={MEDAL[t.rank - 1]} /><b>{t.rank}등</b><span className="cap">{md(t.week)} 주, {t.points}점</span></div>)}</div></div>}
         <div className="cap center mt16" style={{ paddingBottom: 24 }}>랭킹에는 닉네임, 캐릭터, 레벨만 보여요. 1~3등은 월요일에 트로피와 경험치를 받아요.</div>
       </div>
     </Screen>

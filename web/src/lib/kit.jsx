@@ -211,7 +211,7 @@ export function LvProgress({ L, reward = true }) {
       {reward && (r
         ? <div className="lvp-r"><Img n={r.asset} /><span><b>Lv.{r.level}</b>{pp(r.level, '이', '가')} 되면 <b>{r.name}</b> 아이템을 받아요!</span></div>
         : <div className="lvp-r none"><span>모든 아이템을 다 모았어요! 멋져요</span></div>)}
-      {reward && <div className="lvp-h">기입장 · 퀴즈 · 주간 일기로 경험치를 모아 레벨을 올려요</div>}
+      {reward && <div className="lvp-h">기입장, 퀴즈, 주간 일기로 경험치를 모아 레벨을 올려요</div>}
     </div>
   );
 }

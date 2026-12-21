@@ -50,6 +50,9 @@ const KEY = (uid) => 'fg_money_' + uid;
 const loadBook = (uid) => { try { return JSON.parse(localStorage.getItem(KEY(uid))) || {}; } catch { return {}; } };
 const saveBook = (uid, b) => localStorage.setItem(KEY(uid), JSON.stringify(b));
 
+/* 문장마다 줄을 나눠서 읽기 쉽게 */
+const Lines = ({ t }) => t.split(/(?<=[.!?])\s+/).map((x, i) => <p key={i}>{x}</p>);
+
 function Bill({ m, big, locked }) {
   return <div className={cx('mz-bill', m.kind, big && 'big', locked && 'lock')}><Img n={'m_' + m.id} />{locked && <b>?</b>}</div>;
 }
@@ -60,8 +63,8 @@ const detail = (m) => sheet(() => (
     <div className="mz-tags"><span className={cx('mz-era', m.era)}>{m.era === 'old' ? '옛날 돈' : '지금 돈'}</span><span>{m.year}년{m.era === 'old' ? '에 나왔어요' : '부터 써요'}</span></div>
     <div className="h2 mt8">{label(m)}</div>
     <div className="mz-who"><em>{m.wk === P ? '그려진 사람' : '그려진 그림'}</em><b>{m.who}</b></div>
-    <p className="mz-story">{m.story}</p>
-    <div className="mz-fun"><Img n="p_think" /><div><em>신기한 점</em><p>{m.fun}</p></div></div>
+    <div className="mz-story"><Lines t={m.story} /></div>
+    <div className="mz-fun"><Img n="p_think" /><div><em>신기한 점</em><Lines t={m.fun} /></div></div>
   </div>
 ));
 
@@ -85,10 +88,10 @@ const explain = (m, ok, first, last) => sheet(({ close }) => (
   <div className="mz-det">
     <div className={cx('mz-res', ok ? 'ok' : 'no')}><Img n={ok ? 'p_jump' : 'p_think'} /><b>{ok ? (first ? '정답이야!' : '힌트 보고 맞혔어!') : '아쉬워! 정답을 알려줄게'}</b></div>
     <div className="mz-wc mt12">
-      <div className="mz-wc-top"><div className="grow"><em>{m.wk === P ? '그려진 사람' : '그려진 그림'}</em><b>{m.who}</b><span>{label(m)} · {m.year}년</span></div><Bill m={m} /></div>
-      <p>{m.story}</p>
+      <div className="mz-wc-top"><div className="grow"><em>{m.wk === P ? '그려진 사람' : '그려진 그림'}</em><b>{m.who}</b><span>{m.year}년에 나온 {label(m)}</span></div><Bill m={m} /></div>
+      <div className="mz-wc-st"><Lines t={m.story} /></div>
     </div>
-    <div className="mz-fun"><Img n="p_think" /><div><em>신기한 점</em><p>{m.fun}</p></div></div>
+    <div className="mz-fun"><Img n="p_think" /><div><em>신기한 점</em><Lines t={m.fun} /></div></div>
     <button className="btn big mt16" onClick={() => close()}>{last ? '결과 보기' : '다음 돈 보기'}</button>
   </div>
 ), { lock: true });
@@ -199,12 +202,12 @@ export function MoneyGame() {
             <button key={m.id} className={cx('mz-card tap', !s && 'off')} onClick={() => (s ? detail(m) : sheet(({ close }) => <div className="center"><Img n="p_think" style={{ width: 90 }} /><div className="h3 mt8">아직 모르는 돈이에요</div><div className="cap mt4">게임에서 이 돈을 만나면 도감에 들어와요</div><button className="btn mt16" onClick={() => { close(); start(); }}>게임 하러 가기</button></div>))}>
               <Bill m={m} locked={!s} />
               <b>{s ? label(m) : '???'}</b>
-              <span>{s ? `${m.who} · ${m.year}년` : (m.kind === 'coin' ? '동전' : '지폐')}</span>
+              <span>{s ? `${m.who}, ${m.year}년` : (m.kind === 'coin' ? '동전' : '지폐')}</span>
               {s === 2 && <i className="mz-perfect">완벽</i>}
             </button>
           );
         })}</div>
-        <div className="cap center mt16">돈 사진은 한국은행 견본 이미지예요 (출처: 위키미디어 공용)<br />진짜 돈이 아니라는 표시(보기 · SPECIMEN)가 들어 있어요</div>
+        <div className="cap center mt16">돈 사진은 한국은행 견본 이미지예요 (출처: 위키미디어 공용)<br />진짜 돈이 아니라는 표시(보기, SPECIMEN)가 들어 있어요</div>
       </div>
     </Screen>
   );

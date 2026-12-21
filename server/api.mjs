@@ -80,7 +80,7 @@ async function addExp(c, u, amount, source, gd) {
   await c.query('UPDATE users SET level = $2, title = COALESCE($3, title) WHERE id = $1', [u.id, lv, t?.title || null]);
   const unlocked = await qa(c, `SELECT name, asset, kind FROM items WHERE kind <> 'title' AND unlock_level > $1 AND unlock_level <= $2`, [r.level, lv]);
   const cases = u.role === 'kid' ? await qa(c, `SELECT id, title FROM stock_cases WHERE unlock_level > $1 AND unlock_level <= $2 ORDER BY seq`, [r.level, lv]) : [];
-  const body = [unlocked.length && `새 아이템: ${unlocked.map((i) => i.name).join(', ')}`, cases.length && `새 사건: ${cases.map((x) => x.title).join(', ')}`].filter(Boolean).join(' · ');
+  const body = [unlocked.length && `새 아이템: ${unlocked.map((i) => i.name).join(', ')}`, cases.length && `새 사건: ${cases.map((x) => x.title).join(', ')}`].filter(Boolean).join(', ');
   await notify(c, u.id, 'level_up', `레벨 업! Lv.${lv} 달성`, (body || '계속 성장하고 있어요').slice(0, 120), 'more', gd);
   return { exp: amount, levelUp: true, level: lv, unlocked, cases };
 }
@@ -143,7 +143,7 @@ async function settleWeek(c, last, isLast) {
     if (!kid) continue;
     const bonus = TROPHY_EXP[w.rank - 1];
     await addExp(c, kid, bonus, 'rank', kid.game_date);
-    await notify(c, kid.id, 'rank', `${isLast ? '지난주' : md(last) + ' 주'} 랭킹 ${w.rank}등! 트로피를 받았어요`, `${w.points}점을 모았어요 · 경험치 ${bonus} 선물`, 'rank', kid.game_date);
+    await notify(c, kid.id, 'rank', `${isLast ? '지난주' : md(last) + ' 주'} 랭킹 ${w.rank}등! 트로피를 받았어요`, `${w.points}점을 모았어요. 경험치 ${bonus}도 선물로 받았어요`, 'rank', kid.game_date);
     if (kid.family_id) await notifyParents(c, kid.family_id, 'rank', `${ga(kid.nickname)} ${isLast ? '지난주' : md(last) + ' 주'} 랭킹 ${w.rank}등을 했어요`, `${w.points}점을 모았어요`, 'kid', kid.game_date);
   }
 }
@@ -202,7 +202,7 @@ const nextDow = (d, w) => { let x = addDays(d, 1); while (dow(x) !== w) x = addD
 /* ───────── 체험 계정 (아이디 · 비밀번호만) ───────── */
 const ID_RE = /^[a-z0-9_]{4,16}$/;
 const normId = (v) => String(v ?? '').trim().toLowerCase();
-const idErr = (id) => (!id ? '아이디를 입력해 주세요' : ID_RE.test(id) ? null : '영문 소문자·숫자·_ 로 4~16자');
+const idErr = (id) => (!id ? '아이디를 입력해 주세요' : ID_RE.test(id) ? null : '영문 소문자, 숫자, _ 로 4~16자');
 const pwErr = (pw) => (typeof pw !== 'string' || pw.length < 4 ? '비밀번호는 4자 이상이에요' : pw.length > 32 ? '비밀번호는 32자까지예요' : null);
 const nickErr = (n) => (!n ? '닉네임을 입력해 주세요' : n.length > 12 ? '닉네임은 12자까지예요' : null);
 export const hashPw = (pw) => { const salt = randomBytes(16); return salt.toString('hex') + ':' + scryptSync(pw, salt, 32).toString('hex'); };
@@ -499,7 +499,7 @@ async function areqCreate(uid, b) {
       await giveRow(c, ps[0], me, amount, '부탁한 용돈', reason, me.game_date, r.id);
       return { auto: true, from: nm(ps[0]) };
     }
-    await notifyParents(c, me.family_id, 'allow_req', `${ga(me.nickname)} 용돈 부탁 카드를 보냈어요`, `${reason} · ${amount.toLocaleString()}원`, 'requests', me.game_date);
+    await notifyParents(c, me.family_id, 'allow_req', `${ga(me.nickname)} 용돈 부탁 카드를 보냈어요`, `${reason}, ${amount.toLocaleString()}원`, 'requests', me.game_date);
     return { auto: false, id: r.id };
   });
 }
@@ -515,7 +515,7 @@ async function areqDecide(uid, b, id) {
     if (act === 'reject') {
       const reason = str(b.reason, 30) || '조금 더 생각해 보고 다시 얘기하자';
       await c.query(`UPDATE allowance_requests SET status = 'rejected', reject_reason = $2, reply = $3, decided_by = $4, decided_at = now() WHERE id = $1`, [r.id, reason, reply, me.id]);
-      await notify(c, kid.id, 'allow_req', `${ga(nm(me))} 용돈 부탁 카드에 답했어요`, `${reason}${reply ? ' · ' + reply : ''}`, 'requests', me.game_date);
+      await notify(c, kid.id, 'allow_req', `${ga(nm(me))} 용돈 부탁 카드에 답했어요`, `${reason}${reply ? ', ' + reply : ''}`, 'requests', me.game_date);
     } else {
       const amt = act === 'adjust' ? int(b.amount, 100, r.amount, '금액') : r.amount;
       await c.query(`UPDATE allowance_requests SET status = $2, answer_amount = $3, reply = $4, decided_by = $5, decided_at = now() WHERE id = $1`,
@@ -597,7 +597,7 @@ async function saveContract(uid, b) {
     } else {
       const ps = await parentsOf(c, me.family_id);
       if (!ps.some((p) => !p.is_bot)) return finishSign(c, ct, me.game_date, ps[0]);
-      await notifyParents(c, me.family_id, 'contract', `${ga(me.nickname)} 용돈 계약을 제안했어요`, `${amount.toLocaleString()}원 · ${{ weekly: '매주', biweekly: '2주마다', monthly: '매달' }[cycle]}`, 'contract', me.game_date);
+      await notifyParents(c, me.family_id, 'contract', `${ga(me.nickname)} 용돈 계약을 제안했어요`, `${amount.toLocaleString()}원, ${{ weekly: '매주', biweekly: '2주마다', monthly: '매달' }[cycle]}`, 'contract', me.game_date);
     }
     return ct;
   });
@@ -678,7 +678,7 @@ async function createGoal(uid, b) {
       const ng = await approveGoal(c, g, ps[0], help, me.game_date);
       return { ...ng, autoApprovedBy: nm(ps[0]) };
     }
-    await notifyParents(c, me.family_id, 'goal_req', `${ga(me.nickname)} '${name}' 모으기를 요청했어요`, `목표 ${target.toLocaleString()}원 · 보태줘 ${help.toLocaleString()}원`, 'moa', me.game_date);
+    await notifyParents(c, me.family_id, 'goal_req', `${ga(me.nickname)} '${name}' 모으기를 요청했어요`, `목표 ${target.toLocaleString()}원, 보태 줄 돈 ${help.toLocaleString()}원`, 'moa', me.game_date);
     return g;
   });
 }

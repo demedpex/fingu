@@ -57,7 +57,7 @@ function PHome() {
           <div className="mt12"><MoneyFlow s={lg.sum} left={lg.left} home /></div>
           <div className="allow"><button className="btn sm shine" onClick={giveSheet}>용돈 줬어요</button><button className="btn sm white" onClick={() => go('p_ledger', { sub: 'ledger' }, 'tab')}>기입장 보기</button></div>
           <div className="cap mt8">핀구에서는 돈이 오가지 않아요. 직접 준 용돈을 기록하면 아이가 기입장에 적어요.</div></div>
-        {pend.length > 0 && <div className="noti mt12 tap" onClick={() => go('p_ledger', { sub: 'req' }, 'tab')}><span className="nn"><Img n="o_mail" /></span><div className="grow"><b>아이가 용돈을 부탁했어요 ({pend.length}건)</b><div className="cap">{pend[0].reason} · {won(pend[0].amount)}원</div></div><Chev /></div>}
+        {pend.length > 0 && <div className="noti mt12 tap" onClick={() => go('p_ledger', { sub: 'req' }, 'tab')}><span className="nn"><Img n="o_mail" /></span><div className="grow"><b>아이가 용돈을 부탁했어요 ({pend.length}건)</b><div className="cap">{pend[0].reason}, {won(pend[0].amount)}원</div></div><Chev /></div>}
         <div className="card mt12 mockc"><div className="row"><Img n="p_det_mag" style={{ width: 46 }} /><div className="grow"><div className="cap"><span className="mockb">모의투자</span>핀구탐정용</div>
             {first ? <b style={{ fontSize: 16 }}>아직 허락 전이에요</b> : <b style={{ fontSize: 18 }}><Count n={k.mock_balance || 0} id={'km' + k.id} />원</b>}</div>
           {!rq && <button className="btn sm org" onClick={mockCharge}>{first ? '허락하기' : '채워주기'}</button>}</div>
@@ -313,10 +313,10 @@ function PReport() {
     /* 2 소비 분석 */
     <>
       <div className="rp-sec">
-        <div className="rp-k">{R.N}의 기입장 · 쓴 돈</div>
+        <div className="rp-k">{R.N}의 기입장에 적힌 쓴 돈</div>
         <div className="rp-big"><Count n={s.total} />원</div>
         <div className="rp-note">{s.total ? <>필요한 소비가 <b>{R.needPct}%</b>예요</> : '아직 소비 기록이 없어요'}</div>
-        <div className="rp-rec mt16"><div><b>{r.record?.days28 || 0}일</b><span>최근 4주 기록한 날</span></div><div><b>{r.record?.streak || 0}일</b><span>지금 연속 기록</span></div><div><b>{r.record?.feel || 0}개</b><span>기분·한 줄 일기</span></div></div>
+        <div className="rp-rec mt16"><div><b>{r.record?.days28 || 0}일</b><span>최근 4주 기록한 날</span></div><div><b>{r.record?.streak || 0}일</b><span>지금 연속 기록</span></div><div><b>{r.record?.feel || 0}개</b><span>기분과 한 줄 일기</span></div></div>
         <div className="mt20"><Donut parts={R.cats.length ? R.cats.map((c) => ({ v: c.amount, c: c.c })) : [{ v: 1, c: 'var(--g100)' }]} size={180} sw={30}><div><div className="cap">TOP 1</div><b style={{ fontSize: 18 }}>{R.cats[0]?.category || '-'}</b></div></Donut></div>
         {R.cats.length > 0 && <div className="rp-legend mt16">{R.cats.map((c) => <div key={c.category}><i style={{ background: c.c }} /><span>{c.category}</span><b>{pctOf(c.amount, s.total)}%</b></div>)}</div>}
       </div>

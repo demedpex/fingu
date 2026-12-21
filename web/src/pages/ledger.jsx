@@ -11,17 +11,17 @@ import { MoaBody } from './kid';
 
 /* ── 제시어 (그림 카드) ── */
 export const LCATS = [
-  ['간식', 'o_icecream', [['떡볶이', 'm_tteok'], ['아이스크림', 'm_icecream'], ['마라탕', 'm_mala'], ['햄버거', 'm_burger'], ['삼각김밥', 'm_kimbap'], ['음료수', 'm_juice'], ['과자·사탕', 'c_candy'], ['빵', 'c_bread'], ['피자', 'c_pizza'], ['물', 'c_water']]],
+  ['간식', 'o_icecream', [['떡볶이', 'm_tteok'], ['아이스크림', 'm_icecream'], ['마라탕', 'm_mala'], ['햄버거', 'm_burger'], ['삼각김밥', 'm_kimbap'], ['음료수', 'm_juice'], ['과자, 사탕', 'c_candy'], ['빵', 'c_bread'], ['피자', 'c_pizza'], ['물', 'c_water']]],
   ['문구', 'o_pencil', [['볼펜', 'm_pen'], ['공책', 'm_notebook'], ['다이어리', 'm_diary'], ['책', 'c_book'], ['가방', 'c_backpack'], ['슬라임', 'c_slime']]],
   ['놀이', 'o_gamepad', [['코인노래방', 'm_karaoke'], ['인형뽑기', 'm_claw'], ['게임 아이템', 'm_gamecard'], ['카드 모으기', 'm_pokecard'], ['게임팩', 'c_gamecart'], ['응원봉', 'c_lightstick'], ['스케이트보드', 'c_skate']]],
-  ['옷·꾸미기', 'o_shirt', [['티셔츠', 'm_tshirt'], ['패딩', 'm_padding'], ['겉옷', 'o_jacket']]],
+  ['옷과 꾸미기', 'o_shirt', [['티셔츠', 'm_tshirt'], ['패딩', 'm_padding'], ['겉옷', 'o_jacket']]],
   ['선물', 'r_gift', [['친구 선물', 'r_gift'], ['가족 선물', 'r_heart'], ['인형', 'm_teddy']]],
-  ['교통', 'o_card', [['버스·지하철', 'o_card']]],
+  ['교통', 'o_card', [['버스, 지하철', 'o_card']]],
   ['반려동물', 'o_paw', [['반려동물 간식', 'm_petset']]],
   ['기타', 'o_box', []],
 ];
 const CAT_IMG = Object.fromEntries([...LCATS.map(([k, im]) => [k, im]), ['용돈', 'o_coins'], ['저금', 'o_piggycoin']]);
-export const INCOME = [['용돈', 'o_coins'], ['엄마', 'o_money'], ['아빠', 'o_money'], ['할머니·할아버지', 'r_heart'], ['세뱃돈', 'o_moneybag'], ['심부름', 'o_clap'], ['기타', 'o_coin']];
+export const INCOME = [['용돈', 'o_coins'], ['엄마', 'o_money'], ['아빠', 'o_money'], ['할머니, 할아버지', 'r_heart'], ['세뱃돈', 'o_moneybag'], ['심부름', 'o_clap'], ['기타', 'o_coin']];
 export const LMOODS = [['happy', '기뻐', 'f_happy'], ['proud', '뿌듯해', 'f_proud'], ['love', '설레', 'e_love'], ['wow', '놀라워', 'e_wow'], ['meh', '그냥 그래', 'f_meh'], ['worried', '걱정돼', 'f_worried'], ['sad', '아까워', 'e_sad']];
 export const moodImg = (k) => (LMOODS.find((m) => m[0] === k) || [])[2];
 const WHY = {
@@ -50,8 +50,8 @@ async function shrink(file) {
 const PHOTO_RULES = [
   ['ok', '물건만 찍어요', '산 물건이 잘 보이게 가까이서'],
   ['no', '얼굴이나 사람은 안 돼요', '나, 친구, 가족 모두 찍지 않아요'],
-  ['no', '영수증·카드 번호는 안 돼요', '카드, 통장, 영수증은 찍지 않아요'],
-  ['no', '주소·이름표는 안 돼요', '집 주소, 학교, 이름이 보이면 안 돼요'],
+  ['no', '영수증, 카드 번호는 안 돼요', '카드, 통장, 영수증은 찍지 않아요'],
+  ['no', '주소, 이름표는 안 돼요', '집 주소, 학교, 이름이 보이면 안 돼요'],
 ];
 export function PhotoGuide({ small }) {
   return (
@@ -143,7 +143,7 @@ function LedgerNew({ p }) {
       {f.photo ? <div className="lg-prev mt16"><img src={f.photo} alt="" /><button className="rm" onClick={() => set({ photo: null, ok: false })} aria-label="사진 지우기"><Ico n="x" size={16} /></button></div>
         : <><div className="mt16"><PhotoGuide /></div>
           <div className="btns mt16"><button className="btn gray" onClick={() => fileAlb.current.click()}>앨범에서 고르기</button><button className="btn" onClick={() => fileCam.current.click()}>사진 찍기</button></div></>}
-      {f.photo && <><PhotoGuide small /><label className={cx('lg-ok mt12', f.ok && 'on')}><input type="checkbox" checked={f.ok} onChange={(e) => set({ ok: e.target.checked })} /><i><Ico n="check" size={13} /></i>물건만 나왔고, 얼굴·이름·주소·카드 번호는 안 보여요</label></>}
+      {f.photo && <><PhotoGuide small /><label className={cx('lg-ok mt12', f.ok && 'on')}><input type="checkbox" checked={f.ok} onChange={(e) => set({ ok: e.target.checked })} /><i><Ico n="check" size={13} /></i>물건만 나왔고, 얼굴, 이름, 주소, 카드 번호는 안 보여요</label></>}
       <input ref={fileCam} type="file" accept="image/*" capture="environment" hidden onChange={pickFile} />
       <input ref={fileAlb} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pickFile} />
       <DateRow days={days} f={f} set={set} /></>,
@@ -186,7 +186,7 @@ export const entrySheet = (e, kidMe) => sheet(({ close }) => {
     <>
       <div className="lg-det">
         <div className={cx('ico', e.kind)}><Img n={e.icon || CAT_IMG[e.category] || KIND[e.kind][1]} /></div>
-        <div className="cap mt8">{md(e.date)} ({dw(e.date)}) · {e.category}</div>
+        <div className="cap mt8">{md(e.date)} ({dw(e.date)}) {e.category}</div>
         <div className="h2 mt4">{e.item}</div>
         <div className={cx('big', e.kind)}>{signOf(e)}{won(e.amount)}원</div>
         <div className="chips mt8" style={{ justifyContent: 'center' }}>
@@ -278,9 +278,9 @@ export function LedgerBody({ kidId, quick }) {
       <div className="lg-hero mt8">
         <i className="gv-o o1" /><i className="gv-o o2" />
         <div className="lg-hero-top"><div><em>{when}{kidMe ? '에 내가' : ` ${d.kid.nickname}${pp(d.kid.nickname, '이', '가')}`} 쓴 돈</em><b><Count n={spent} id={'lgspent' + range} />원</b>
-          <small>받은 돈 +{won(s.income)}원 · 모은 돈 {won(s.save)}원</small></div><Img n="o_basket" className="bob" /></div>
-        <div className="lg-hero-ft">{d.streak > 0 ? <span className="lg-fire"><Img n="r_fire" />{d.streak}일 연속</span> : <span className="lg-fire off">{nSpend ? `${nSpend}번 썼어요` : '아직 쓴 돈이 없어요'}</span>}
-          <button onClick={detail}>어디에 썼는지 보기 ›</button></div>
+          <small>받은 돈 +{won(s.income)}원, 모은 돈 {won(s.save)}원</small></div><Img n="o_basket" className="bob" /></div>
+        <div className="lg-hero-ft">{d.streak > 0 ? <span className="lg-fire"><Img n="r_fire" />{d.streak}일 연속으로 기입장을 적었어요</span> : <span className="lg-fire off">{nSpend ? `${nSpend}번 썼어요` : '아직 쓴 돈이 없어요'}</span>}
+          <button onClick={detail}>쓴 곳 보기 ›</button></div>
       </div>
       {quick}
       <div className="between mt24"><b className="h3">기록 {list.length}개</b><button className="lg-sort" aria-label="정렬" onClick={async () => { const v = await pickSheet('어떻게 볼까?', LS); if (v) setSort(v); }}><Ico n="sort" size={14} />{sort}</button></div>
@@ -313,10 +313,10 @@ function KLedger({ p }) {
 
 /* ── 용돈 부탁 카드 ── */
 const REQ_ST = { pending: ['답 기다리는 중', 'ye'], approved: ['준대요!', 'bl'], adjusted: ['조금 준대요', 'bl'], rejected: ['이번엔 안 된대요', ''], received: ['받았어요', 'bl'], canceled: ['취소했어요', ''] };
-const REQ_WHY = ['준비물', '친구 생일 선물', '간식', '책·공부', '교통비', '모으기에 보태기', '기타'];
+const REQ_WHY = ['준비물', '친구 생일 선물', '간식', '책과 공부', '교통비', '모으기에 보태기', '기타'];
 const REQ_NO = ['받은 용돈으로 사 보자', '지금 꼭 필요한 건 아닌 것 같아', '같이 모아서 사 보자', '비슷한 게 이미 있어', '조금 더 생각해 보고 다시 얘기하자'];
-const REQ_IMG = { 준비물: 'o_pencil', '친구 생일 선물': 'o_box', 간식: 'o_icecream', '책·공부': 'o_notes', 교통비: 'o_card', '모으기에 보태기': 'o_piggycoin' };
-const REQ_EX = { 준비물: '미술 시간에 쓸 물감을 사야 해', '친구 생일 선물': '토요일이 친구 생일이라 선물을 사고 싶어', 간식: '학원 끝나고 먹을 간식이 필요해', '책·공부': '학교에서 읽으라고 한 책을 사야 해', 교통비: '주말에 도서관 갈 버스비가 필요해', '모으기에 보태기': '자전거 모으기에 조금만 보태 줘' };
+const REQ_IMG = { 준비물: 'o_pencil', '친구 생일 선물': 'o_box', 간식: 'o_icecream', '책과 공부': 'o_notes', 교통비: 'o_card', '모으기에 보태기': 'o_piggycoin' };
+const REQ_EX = { 준비물: '미술 시간에 쓸 물감을 사야 해', '친구 생일 선물': '토요일이 친구 생일이라 선물을 사고 싶어', 간식: '학원 끝나고 먹을 간식이 필요해', '책과 공부': '학교에서 읽으라고 한 책을 사야 해', 교통비: '주말에 도서관 갈 버스비가 필요해', '모으기에 보태기': '자전거 모으기에 조금만 보태 줘' };
 const newRequest = run(async () => {
   const me = ME();
   if (!me.members.some((m) => m.role === 'parent')) return confirmBox('먼저 보호자와 연결해요', '가족이 연결되면\n보호자에게 용돈을 부탁할 수 있어요', '가족 연결하러 가기', 'p_family').then((ok) => ok && go('family'));
@@ -349,7 +349,7 @@ export function RequestsBody({ kidId }) {
   const pend = rs.filter((r) => r.status === 'pending'), done = rs.filter((r) => r.status !== 'pending');
   const card = (r) => { const [l, c] = REQ_ST[r.status], amt = r.answer_amount || r.amount; return (
     <div key={r.id} className={cx('rq mt12', r.status)}>
-      <div className="rq-top"><Img n={REQ_IMG[r.reason] || 'o_mail'} className="rq-ic" /><div className="grow"><b className="rq-rs">{r.reason}</b><span className="rq-dt">{!kidMe && <>{r.kid_name} · </>}{md(r.date)}에 보냄{r.need_by ? ` · ${md(r.need_by)}까지` : ''}</span></div><span className={cx('rq-st', c)}>{l}</span></div>
+      <div className="rq-top"><Img n={REQ_IMG[r.reason] || 'o_mail'} className="rq-ic" /><div className="grow"><b className="rq-rs">{r.reason}</b><span className="rq-dt">{!kidMe && <>{r.kid_name}, </>}{md(r.date)}에 보냄{r.need_by ? `, ${md(r.need_by)}까지 필요해요` : ''}</span></div><span className={cx('rq-st', c)}>{l}</span></div>
       <div className="rq-amt"><b>{won(amt)}<small>원</small></b>{r.answer_amount && r.answer_amount !== r.amount && <s>{won(r.amount)}원</s>}</div>
       {r.memo && <p className="rq-memo">{r.memo}</p>}
       {(r.status === 'rejected' || (['approved', 'adjusted', 'received'].includes(r.status) && r.reply)) && <div className={cx('rq-ans', r.status === 'rejected' && 'no')}><Img n={r.status === 'rejected' ? 'p_hug' : 'p_heart'} /><div><em>{r.decided_name}의 답</em>{r.status === 'rejected' && <b>{r.reject_reason}</b>}{r.reply && <div>{r.reply}</div>}</div></div>}
@@ -362,7 +362,7 @@ export function RequestsBody({ kidId }) {
         <div className="rq-hero-top"><div><em>용돈 부탁</em><b>용돈이 더<br />필요해?</b></div><Img n="o_mail" className="bob" /></div>
         <div className="rq-steps"><span><i>1</i>얼마</span><span><i>2</i>어디에 쓸지</span><span><i>3</i>보내기</span></div>
         <button className="btn big rq-go" onClick={newRequest}>용돈 부탁하기</button>
-        <small>보호자가 읽고 답해 줘요 · 돈은 보호자가 직접 줘요</small></div>
+        <small>보호자가 읽고 답해 줘요. 돈은 보호자가 직접 줘요</small></div>
         : <div className="mt12"><Say img="p_hug" t="아이가 보낸 용돈 부탁이에요">들어주면 아이 화면에 '받았어? 기입장에 적기' 카드가 떠요. 돈은 직접 건네 주세요.</Say></div>}
       {pend.length > 0 && <><div className="rq-h mt24"><b>답을 기다리는 부탁</b><span>{pend.length}</span></div>{pend.map(card)}</>}
       {done.length > 0 && <><div className="rq-h mt24"><b>지난 부탁</b><span>{done.length}</span></div>{done.map(card)}</>}
@@ -380,7 +380,7 @@ const decide = (r) => sheet(({ close }) => {
   const adjust = async () => { const v = await numpadSheet({ title: '얼마를 줄까요?', sub: `요청 ${won(r.amount)}원`, max: r.amount, quick: [500, 1000, 3000], initial: Math.floor(r.amount / 2 / 100) * 100 || 100, ok: '이만큼 줄게', img: 'o_money' }); if (v) send('adjust', { amount: v }); };
   const reject = async () => { const reason = await pickSheet('왜 안 되는지 알려 주세요', REQ_NO); if (reason) send('reject', { reason }); };
   return (
-    <><div className="lg-card"><span className="tg">{r.kid_name}의 용돈 부탁</span><b>{won(r.amount)}원</b><div>{r.reason}{r.need_by ? ` · ${md(r.need_by)}까지` : ''}</div>{r.memo && <p>{r.memo}</p>}</div>
+    <><div className="lg-card"><span className="tg">{r.kid_name}의 용돈 부탁</span><b>{won(r.amount)}원</b><div>{r.reason}{r.need_by ? `, ${md(r.need_by)}까지 필요해요` : ''}</div>{r.memo && <p>{r.memo}</p>}</div>
       <div className="qbox mt12"><div className="q">아이에게 한마디 (선택)</div><textarea rows={2} maxLength={200} placeholder="이유를 다정하게 알려 주세요" value={reply} onChange={(e) => setReply(e.target.value)} /></div>
       <div className="lg-dec mt12"><button className="btn shine" onClick={() => send('approve')}>들어줄게</button><button className="btn white" onClick={adjust}>조금만</button><button className="btn gray" onClick={reject}>이번엔 안 돼</button></div></>
   );

@@ -736,3 +736,11 @@
 .mz-wc-top .mz-bill.coin{width:76px}
 .mz-wc>p{margin-top:14px;font-size:16.5px;line-height:1.65;color:var(--g800);word-break:keep-all}
 .mz-det .mz-fun p{font-size:15px}
+/* 퀴즈 상단 배너 여백 · 배너 보조 문구 · 설명 줄바꿈 */
+.qpad>.mz-ban{margin-top:12px}
+.mz-ban .grow>small{display:inline-block;margin-top:8px;font-size:12px;font-weight:800;color:#8A5A00;background:rgba(255,255,255,.7);border-radius:8px;padding:3px 8px}
+.mz-wc-st{margin-top:14px;display:flex;flex-direction:column;gap:6px}
+.mz-wc-st p,.mz-story p{font-size:16px;line-height:1.6;color:var(--g800);word-break:keep-all;text-wrap:pretty}
+.mz-story{display:flex;flex-direction:column;gap:6px}
+.mz-fun p+p{margin-top:2px}
+.lg-hero-ft{gap:8px}.lg-hero-ft button{flex:none}
