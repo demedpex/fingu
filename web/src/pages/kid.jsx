@@ -46,7 +46,7 @@ export function Missions({ me, list, onAct }) {
   return (
     <div className="card mt24 misc">
       <div className="between"><div><b className="h3">체험 미션</b><div className="mhint">{left ? <>미션 <b>{left}개</b>가 남았어요</> : '모든 미션 완료! 최고예요'}</div></div><span className={cx('mcnt', !left && 'gold')}><b>{done}</b>/{list.length}</span></div>
-      <Bar pct={done / list.length * 100} color="var(--green)" className="mt12" />
+      <div className="segbar mt12">{list.map((_, i) => <i key={i} className={i < done ? 'on' : ''} style={{ '--d': i * 60 + 'ms' }} />)}</div>
       {next && !open && <div className="misnext tap mt16" data-k={next[0]} onClick={() => onAct(next[2])}><span className="mi"><Img n={MIS_IMG[next[0]] || 'o_star'} /></span><div className="grow"><div className="nx">다음 미션</div><div className="mt">{next[1]}</div></div><span className="go">하러 가기</span></div>}
       {open && <div className="mislist mt8">{list.map(row)}</div>}
       <button className="mtoggle" onClick={toggle}>{open ? '접기' : `전체 미션 보기 (${list.length})`}<i className={cx('car', open && 'up')}><Ico n="chev" /></i></button>
@@ -162,7 +162,7 @@ function LedgerCard({ me, lg }) {
   return (
     <div className="card lg-home mt12">
       <div className="row" style={{ gap: 12 }}><Img n="o_notes" className="bob" style={{ width: 54 }} /><div className="grow"><div className="cap">{me.user.nickname}의 용돈기입장</div><b className="h3">{today ? `오늘 ${today}개 적었어요` : '오늘은 아직 안 적었어'}</b></div>
-        {lg.streak > 0 && <span className="chip ye"><Img n="r_fire" className="ici" />{lg.streak}일 연속</span>}</div>
+        {lg.streak > 0 && <span className="chip ye"><Img n="r_fire" className="ici burn" />{lg.streak}일 연속</span>}</div>
       {today > 0 && <><button className={cx('lg-fold mt12', open && 'on')} onClick={() => { haptic(5); setOpen(!open); }}>{open ? '오늘 기록 접기' : `오늘 적은 ${today}개 펼쳐 보기`}<Ico n="chev" size={16} /></button>
         {open && <div className="lg-foldl">{tdy.map((e) => <EntryRow key={e.id} e={e} onTap={() => entrySheet(e, true)} />)}</div>}</>}
       <div className="cap mt16" style={{ fontWeight: 800 }}>이번 주 내 돈</div>

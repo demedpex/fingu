@@ -279,7 +279,7 @@ export function LedgerBody({ kidId, quick }) {
         <i className="gv-o o1" /><i className="gv-o o2" />
         <div className="lg-hero-top"><div><em>{when}{kidMe ? '에 내가' : ` ${d.kid.nickname}${pp(d.kid.nickname, '이', '가')}`} 쓴 돈</em><b><Count n={spent} id={'lgspent' + range} />원</b>
           <small>받은 돈 +{won(s.income)}원, 모은 돈 {won(s.save)}원</small></div><Img n="o_basket" className="bob" /></div>
-        <div className="lg-hero-ft">{d.streak > 0 ? <span className="lg-fire"><Img n="r_fire" />{d.streak}일 연속으로 기입장을 적었어요</span> : <span className="lg-fire off">{nSpend ? `${nSpend}번 썼어요` : '아직 쓴 돈이 없어요'}</span>}
+        <div className="lg-hero-ft">{d.streak > 0 ? <span className="lg-fire"><Img n="r_fire" className="burn" />{d.streak}일 연속으로 기입장을 적었어요</span> : <span className="lg-fire off">{nSpend ? `${nSpend}번 썼어요` : '아직 쓴 돈이 없어요'}</span>}
           <button onClick={detail}>쓴 곳 보기 ›</button></div>
       </div>
       {quick}

@@ -31,7 +31,7 @@ export function RankMini({ r }) {
   if (!r || r.off) return null;
   const dl = r.scope === 'all' ? rankDelta(r) : null;
   return (
-    <button className="card tap mt12 rkmini" onClick={() => go('rank')}>
+    <button className={cx('card tap mt12 rkmini', r.me?.rk <= 3 && 'rkm' + r.me.rk)} onClick={() => go('rank')}>
       <span className="rki"><Img n={r.me?.rk <= 3 ? CROWN[r.me.rk - 1] : 'r_trophy'} /></span>
       <div className="grow"><div className="cap">이번 주 랭킹</div>
         {r.me ? <b><em>{r.me.rk}위</em>, {r.points}점</b> : <b>아직 순위가 없어요</b>}
