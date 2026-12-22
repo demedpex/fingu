@@ -79,7 +79,7 @@ export const newEntry = (o = {}) => {
 const LF = {};
 function LedgerNew({ p }) {
   const me = useMe();
-  const kind = p.kind || 'spend', gd = me?.family.gameDate;
+  const kind = ['spend', 'income', 'save'].includes(p.kind) ? p.kind : 'spend', gd = me?.family.gameDate;
   const [goals] = useData(() => (kind === 'save' ? api('/goals') : Promise.resolve([])), [kind]);
   const init = () => ({ key: JSON.stringify(p), step: 0, dir: 1, cat: kind === 'income' ? '용돈' : kind === 'save' ? '저금' : null, item: p.give?.source || '', icon: kind === 'income' ? 'o_coins' : kind === 'save' ? 'o_piggycoin' : null, amount: p.give?.amount || 0, nw: null, mood: null, tags: [], memo: '', photo: null, ok: false, date: gd, source: p.give?.from_name || null, giveId: p.give?.id || null, goalId: null, custom: false });
   const [f, setF] = useState(() => (LF.key === JSON.stringify(p) ? { ...LF } : init()));

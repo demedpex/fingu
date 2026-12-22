@@ -169,7 +169,7 @@ function PGoal({ p }) {
 /* ── 레포트 ── */
 const CAT_C = ['#348BFF', '#FF7A5A', '#BA67EC', '#52C17F', '#FFC21A', '#FFA6FF', '#2EB8B8'];
 /* ── 프리미엄 레포트 (P-RPT) ── */
-const RP_TABS = ['핵심 인사이트', '전문가 피드백', '소비 분석', '퀴즈 분석', '대화 가이드', '성장 지도'];
+const RP_TABS = ['핵심 인사이트', '코치 한마디', '소비 분석', '퀴즈 분석', '대화 가이드', '성장 지도'];
 const pctOf = (a, b) => (b ? Math.round(a / b * 100) : 0);
 function VBars({ data, avg, unit = '' }) {
   const max = Math.max(1, ...data.map((d) => d.v), avg || 0);
@@ -220,28 +220,28 @@ function buildReport(r) {
   const type = savePct >= 50 ? '저축형' : needPct >= 60 ? '계획 소비형' : s.total ? '자유 소비형' : '탐색형';
   const topCat = cats[0]?.category;
   const expert = {
-    소비: { x: 'x_kim', who: '김지연', role: '소비 코치, 심리학 박사',
+    소비: { x: 'x_kim', who: '김지연', role: '소비 코치',
       h: !s.total ? `소비 기록을\n기다리고 있어요` : wantPct > 60 ? `흥미 있는 곳엔\n아낌없이 써요!` : `필요한 곳에\n똑똑하게 써요!`,
       sub: s.total ? `${topCat} 소비가 가장 많았어요` : '아이가 기입장에 쓴 돈을 적으면 분석이 시작돼요',
       tags: s.total ? [wantPct > 60 ? '#내재동기형 소비' : '#계획형 소비', `#${topCat}러`, `#필요 ${needPct}%`] : ['#첫 소비 대기'],
       b: !s.total ? `아직 ${N}의 소비 기록이 없어요. 용돈기입장에 쓴 돈을 적으면서 ‘필요해’와 ‘갖고 싶어’를 스스로 고르는 경험이 쌓이면, 소비 성향을 분석해 드릴게요.` :
         wantPct > 60 ? `이번 달 ${Nn} ‘갖고 싶어’ 소비가 ${wantPct}%로, 개인의 관심사에 따라 돈을 쓰는 내재동기형 소비 패턴을 보였어요.\n\n흥미 기반 소비는 자기 결정력을 키우는 기회가 되지만, 가치 판단 기준이 약하면 과소비로 이어질 수 있어요. ‘왜 이걸 골랐는지’ 되묻는 대화와 ‘하루 기다려보기’ 약속을 추천해요.` :
         `이번 달 ${Nn} 필요한 소비가 ${needPct}%로, 계획을 세우고 꼭 필요한 곳에 돈을 쓰는 모습을 보였어요.\n\n이런 습관은 자기조절력과 연결되며 장기적인 금융 습관의 기반이 돼요. 잘한 선택에 구체적으로 칭찬해 주시면 습관이 더 단단해져요.` },
-    퀴즈: { x: 'x_lee', who: '이다연', role: '학습 코치, 데이터 분석가',
+    퀴즈: { x: 'x_lee', who: '이다연', role: '학습 코치',
       h: !r.quiz.answers ? `첫 퀴즈를\n기다리고 있어요` : qRate >= 80 ? `기초 개념에 강한\n똑똑한 개념러!` : `틀리면서 배우는\n꾸준한 도전러!`,
       sub: r.quiz.answers ? `${r.quiz.tried}개 칸에 도전해 정답률 ${qRate}%` : '퀴즈판에서 한 칸씩 풀어볼 수 있어요',
       tags: r.quiz.answers ? [`#정답률 ${qRate}%`, best ? `#${best.category} 강점` : '#꾸준함'] : ['#퀴즈 대기'],
       b: !r.quiz.answers ? `퀴즈 기록이 쌓이면 ${Ng} 어떤 개념에 강하고, 어떤 부분을 어려워하는지 분석해 드려요.` :
         qRate >= 80 ? `이번 달 ${Nn} 개념을 정확히 이해하고, 반복 학습으로 안정적인 기억을 만드는 탄탄한 학습자예요.\n\n정답률 ${qRate}%는 성취 동기가 높다는 신호예요. 스스로 진도를 조절할 수 있어 심화 주제에도 잘 적응할 거예요.` :
         `이번 달 ${Nn} 정답률 ${qRate}%로, 틀린 문제에서 다시 배우는 과정을 거치고 있어요.\n\n오답을 다시 풀어보는 경험이 개념을 오래 기억하게 해줘요. 결과보다 ‘끝까지 풀어본 것’을 칭찬해 주세요.` },
-    주식: { x: 'x_jung', who: '정재민', role: '투자 코치, 경제 전문가',
+    주식: { x: 'x_jung', who: '정재민', role: '투자 코치',
       h: !r.stock.cases ? `탐정 사건을\n기다리고 있어요` : stkPct >= 50 ? `근거를 찾는\n신중한 분석가!` : `새 기회를 놓치지 않는\n도전형 투자자!`,
       sub: r.stock.cases ? `추리 성공률 ${stkPct}%, 손익 ${r.stock.pnl >= 0 ? '+' : ''}${won(r.stock.pnl)}원` : '핀구탐정에서 첫 사건을 풀어보세요',
       tags: r.stock.cases ? [stkPct >= 50 ? '#근거 기반 투자' : '#빠른 판단', `#사건 ${r.stock.cases}건`] : ['#탐정 대기'],
       b: !r.stock.cases ? `핀구탐정은 뉴스와 단서를 보고 주가를 추리하는 놀이예요. 사건을 풀면 ${N}의 투자 성향을 분석해 드려요.` :
         stkPct >= 50 ? `이번 달 ${Nn} 단서를 모아 근거를 세우고 판단하는 모습을 보였어요.\n\n결과가 좋았던 이유를 말로 설명해 보게 하면 분석력이 더 단단해져요.` :
         `이번 달 ${Nn} 짧은 시간 안에 판단하고 행동하는 능력이 돋보였어요. 새로운 자극에 빠르게 반응해 기회를 포착하는 유형이에요.\n\n다만 충동적인 결정이 생길 수 있으니, 투자 전에 ‘이유 한 가지’를 말해보는 기준을 만들어 주세요.` },
-    모으기: { x: 'x_kim', who: '김지연', role: '저축 코치, 심리학 박사',
+    모으기: { x: 'x_kim', who: '김지연', role: '저축 코치',
       h: !r.goals.total ? `첫 모으기를\n기다리고 있어요` : r.goals.success ? `목표를 지키는\n꾸준한 저축가!` : `차곡차곡 모으는\n성실한 저축가!`,
       sub: r.goals.total ? `${won(r.goals.saved)}원 모았어요` : '작고 가까운 목표부터 시작해 보세요',
       tags: r.goals.total ? [`#목표 ${r.goals.total}개`, r.goals.success ? '#지연만족' : '#진행 중'] : ['#목표 대기'],
@@ -295,11 +295,11 @@ function PReport() {
       <div className="rp-sec mt12"><b className="h3">다각도 성향</b><div className="cap mt4">5가지 금융 역량을 한눈에 보여줘요</div>
         <div className="mt12"><Radar vals={R.radar} labels={['소비 계획', '저축', '개념 이해', '추리력', '기록 습관']} /></div></div>
     </>,
-    /* 1 전문가 피드백 */
+    /* 1 코치 한마디 */
     <>
       <div className="seg rp-seg">{Object.keys(R.expert).map((x) => <button key={x} className={ex === x ? 'on' : ''} onClick={() => { haptic(6); setEx(x); }}>{x}</button>)}</div>
       <div className="rp-ex" key={ex}>
-        <div className="rp-k mt20">핀구 전문가가 말하는 {mon} {R.N}의 {ex}</div>
+        <div className="rp-k mt20">핀구 코치가 말하는 {mon} {R.N}의 {ex}</div>
         <div className="rp-h">{E.h}</div>
         <div className="rp-subl">{E.sub}</div>
         <Tags t={E.tags} />
@@ -362,7 +362,7 @@ function PReport() {
     <Screen h={<TopBar title="레포트" />}>
       {kidsOf().length > 1 && <div className="pad"><KidSel /></div>}
       <div className="rp-cover mt12"><span className="chip wh">{ym[0]}년 {mon} 레포트</span><div className="t mt12">{R.N}의<br />금융 성장 레포트</div><Img n="p_flower_chart" className="bob" style={{ width: 130, margin: '10px auto 0' }} /><div className="mt8 rp-cd">{md(r.gameDate)} 기준<i className="sep" />Lv.{r.kid.level} {r.kid.title || ''}</div></div>
-      <div className="rp-experts"><b>핀구 전문가 3인이 함께 분석했어요</b><div className="row mt12">{[['x_kim', '김지연', '심리학 박사'], ['x_lee', '이다연', '데이터 분석가'], ['x_jung', '정재민', '경제 전문가']].map(([x, n, ro]) => <div key={x} className="ep"><Img n={x} /><b>{n}</b><span>{ro}</span></div>)}</div></div>
+      <div className="rp-experts"><b>핀구 코치 3명이 기록을 살펴봤어요</b><div className="row mt12">{[['x_kim', '김지연', '소비, 저축 코치'], ['x_lee', '이다연', '학습 코치'], ['x_jung', '정재민', '투자 코치']].map(([x, n, ro]) => <div key={x} className="ep"><Img n={x} /><b>{n}</b><span>{ro}</span></div>)}</div></div>
       <div className="rp-tabs">{RP_TABS.map((t, i) => <button key={t} className={tab === i ? 'on' : ''} onClick={(e) => pick(i, e)}>{t}</button>)}</div>
       <div className="pad rp-pane" key={tab}>{body}<div style={{ height: 24 }} /></div>
     </Screen>

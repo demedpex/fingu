@@ -480,7 +480,7 @@ function Promo() {
     <Screen h={<Hdr t="핀구 소개 영상" />}>
       <div className="pad">
         <div className="promov"><video src="/promo.mp4" poster="/promo_poster.jpg" controls playsInline preload="metadata" /></div>
-        <div className="card mt12"><div className="h3">게임처럼 배우는 우리 아이 첫 금융</div><div className="cap mt4">용돈, 소비, 저축, 투자를 아이가 직접 해보며 배우고, 보호자는 보내고, 허락하고, 리포트로 확인해요.</div></div>
+        <div className="card mt12"><div className="h3">핀구와 함께하는 우리 아이 첫 경제 수업</div><div className="cap mt4">기록하기부터 생각하기, 모으기, 돈 박물관, 경제 탐정까지 아이 눈높이로 배워요. 보호자는 용돈 계약서와 부탁, 레포트로 함께해요.</div></div>
         <button className="btn mt12" onClick={() => window.open('/guide', '_blank')}>사용 가이드 보기</button>
       </div>
     </Screen>

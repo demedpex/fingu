@@ -632,10 +632,11 @@
 .mz-hs{font-size:14px;font-weight:600;opacity:.75;margin-top:6px;line-height:1.5}
 .mz-pile{position:relative;height:130px;margin-top:8px}
 .mz-pile img{position:absolute;filter:drop-shadow(0 6px 10px rgba(0,0,0,.18))}
-.mz-pile .a{width:170px;left:6px;top:22px;transform:rotate(-7deg);border-radius:4px}
-.mz-pile .b{width:180px;left:118px;top:8px;transform:rotate(6deg);border-radius:4px}
+/* 지폐 위치를 폭 비율로 잡아서, 좁은 화면에서도 초상이 카드 밖으로 안 잘려요 */
+.mz-pile .a{width:58%;max-width:170px;left:2%;top:22px;transform:rotate(-7deg);border-radius:4px}
+.mz-pile .b{width:60%;max-width:180px;right:3%;top:8px;transform:rotate(6deg);border-radius:4px}
 .mz-pile .c{width:62px;right:8px;bottom:2px}
-.mz-pile .d{width:54px;left:150px;bottom:-2px}
+.mz-pile .d{width:54px;left:52%;bottom:-2px}
 .mz-go{width:100%;background:#2B2100;color:#FFD36B}
 .mz-go small{font-size:13px;opacity:.7;margin-left:6px;font-weight:700}
 .mz-cnt{font-size:14px;color:var(--g500);font-weight:600}.mz-cnt b{color:#E08A00;font-size:16px}

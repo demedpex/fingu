@@ -14,7 +14,7 @@ export const COMPANIES = [
   ['동네배달', 'o_truck', 11000, { sector: '배달', fin: 'B', grow: '보통', avg3m: 11200, desc: '음식과 물건을 집까지 배달해 주는 회사예요.' }],
   ['꼬박통신', 'o_mail', 13000, { sector: '통신', fin: 'A', grow: '보통', avg3m: 12800, desc: '휴대폰 통신 회사예요. 해마다 번 돈을 주주에게 나눠 줘요.' }],
   ['반짝키링', 'o_bag', 11000, { sector: '잡화', fin: 'C', grow: '낮음', avg3m: 14500, desc: '작년에 크게 유행한 가방 키링을 만드는 회사예요.' }],
-  ['후루룩라면', 'o_mala', 5000, { sector: '식품', fin: 'B', grow: '보통', avg3m: 5200, desc: '밀가루로 라면을 만드는 회사예요.' }],
+  ['후루룩라면', 'o_ramen', 5000, { sector: '식품', fin: 'B', grow: '보통', avg3m: 5200, desc: '밀가루로 라면을 만드는 회사예요.' }],
   ['쫀득떡공방', 'm_tteok', 6000, { sector: '식품', fin: 'B', grow: '높음', avg3m: 5700, desc: '쌀로 떡과 떡볶이를 만드는 회사예요.' }],
   ['냠냠버거', 'o_burger', 14000, { sector: '외식', fin: 'A', grow: '낮음', avg3m: 14300, desc: '동네에서 가장 오래된 햄버거 회사예요.' }],
   ['새싹버거', 'o_sprout', 9000, { sector: '외식', fin: 'B', grow: '높음', avg3m: 8200, desc: '새로 생긴 햄버거 회사예요. 값이 싸요.' }],
