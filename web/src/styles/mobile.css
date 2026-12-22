@@ -3,7 +3,7 @@
 html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--g50)}
 body{position:fixed;inset:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 input,textarea{-webkit-user-select:text;user-select:text;font-size:16px!important}
-#app{position:relative;height:100%;height:100dvh;width:100%;max-width:480px;margin:0 auto;overflow:hidden;background:var(--g50);isolation:isolate}
+#app{position:relative;height:100%;height:var(--vvh,100dvh);width:100%;max-width:480px;margin:0 auto;overflow:hidden;background:var(--g50);isolation:isolate}
 @media (min-width:481px){body{background:#E9EDF3}#app{box-shadow:0 0 0 1px var(--g200),0 20px 60px rgba(6,25,77,.12)}}
 
 /* 페이지 */
@@ -119,3 +119,6 @@ input,textarea{-webkit-user-select:text;user-select:text;font-size:16px!importan
 .pg.dark.scrolled .hdr,.pg.dark.scrolled .topbar{box-shadow:0 1px 0 rgba(255,255,255,.08)}
 
 .cele .hero.hvid{width:200px;height:200px;object-fit:cover;border-radius:50%;box-shadow:0 0 0 6px #fff,0 12px 40px rgba(52,139,255,.35);display:block}
+/* 키패드 열림: 하단 여백 줄이고 큰 그림 숨겨 입력칸 공간 확보 */
+.kb .foot{padding-bottom:10px}
+.kb .auth .pf-mini{display:none}

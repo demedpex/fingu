@@ -11,6 +11,7 @@ import { enablePullRefresh } from './lib/ptr';
 import { OverlayHost, toast, closeSheet, uiStore } from './lib/ui';
 import { TabBar, Fab } from './lib/kit';
 import { ripple } from './lib/fx';
+import { enableKeyboardFit } from './lib/kbd';
 import { sharedPages, Warp } from './pages/shared';
 import { kidPages } from './pages/kid';
 import { rankPages } from './pages/rank';
@@ -44,6 +45,7 @@ el.addEventListener('pointerdown', (e) => {
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 createRoot(el).render(<App />);
+enableKeyboardFit();
 enableSwipeBack(el);
 enablePullRefresh(el);
 // 스크롤되면 헤더에 구분선 (네이티브 내비게이션 바 느낌)
