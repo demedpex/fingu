@@ -586,29 +586,40 @@ const KPATH = smooth(KCOAST), KJEJU = [70, 532];
 const KCITY = [['서울', 108, 118], ['강릉', 298, 104], ['대전', 168, 232], ['대구', 282, 300], ['부산', 318, 410], ['전주', 96, 318], ['광주', 100, 416], ['제주', 70, 532, 1]];
 const KW = 380, KH = 568;
 const segD = (a, b, i) => { const mx = (a[1] + b[1]) / 2, my = (a[2] + b[2]) / 2, dx = b[1] - a[1], dy = b[2] - a[2], k = i % 2 ? .22 : -.22; return `M${a[1]},${a[2]} Q${mx - dy * k},${my + dx * k} ${b[1]},${b[2]}`; };
+const KMTN = [[232, 166, 1], [254, 192, .8], [206, 376, .9]];
+const KCLOUD = [[40, 0, 34], [210, 1, 46], [120, .55, 40]];
 function KoreaMap({ qs, cur, avatar }) {
   const ci = cur ? qs.indexOf(cur) : qs.length - 1;
   const [pos, setPos] = useState(Math.max(0, ci - 1));
   useEffect(() => { const t = setTimeout(() => setPos(ci), 350); return () => clearTimeout(t); }, [ci]);
   const pc = KCITY[Math.min(pos, 7)];
+  const solved = qs.filter((q) => q.correct).length, pct = Math.round(solved / qs.length * 100);
+  const pp = { left: pc[1] / KW * 100 + '%', top: pc[2] / KH * 100 + '%' };
   return (
     <div className="kmap" style={{ aspectRatio: `${KW}/${KH}` }}>
       <svg viewBox={`0 0 ${KW} ${KH}`} className="kmsvg">
-        <defs><pattern id="kwave" width="26" height="14" patternUnits="userSpaceOnUse"><path d="M2 8q4-4 8 0t8 0" fill="none" stroke="#B9DBFF" strokeWidth="1.6" strokeLinecap="round" /></pattern>
-          <filter id="kshd" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="6" stdDeviation="6" floodColor="#3B7BD6" floodOpacity=".18" /></filter></defs>
-        <rect width={KW} height={KH} fill="url(#kwave)" opacity=".7" />
+        <defs><pattern id="kwave" width="26" height="14" patternUnits="userSpaceOnUse"><path d="M2 8q4-4 8 0t8 0" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" /></pattern>
+          <linearGradient id="kland" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FFFFFF" /><stop offset="1" stopColor="#EEF8E8" /></linearGradient>
+          <filter id="kshd" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="6" stdDeviation="6" floodColor="#2B6CC4" floodOpacity=".22" /></filter></defs>
+        <rect x="-26" y="-14" width={KW + 52} height={KH + 28} fill="url(#kwave)" className="kwave" />
+        {[[30, 70], [345, 330], [24, 250], [250, 545], [350, 470], [170, 470]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.4" className="kspark" style={{ animationDelay: i * .45 + 's' }} />)}
+        <g className="kfoam"><path d={KPATH} /><ellipse cx={KJEJU[0]} cy={KJEJU[1]} rx="40" ry="19" /></g>
         <g filter="url(#kshd)"><path d={KPATH} className="kland" /><ellipse cx={KJEJU[0]} cy={KJEJU[1]} rx="40" ry="19" className="kland" /><circle cx="360" cy="140" r="5" className="kland" /></g>
-        {qs.slice(0, 7).map((q, i) => <path key={i} d={segD(KCITY[i], KCITY[i + 1], i)} className={cx('kroute', i < ci ? 'on' : i === 6 ? 'sea' : '')} />)}
+        {KMTN.map(([x, y, s], i) => <g key={i} transform={`translate(${x} ${y}) scale(${s})`} className="kmtn"><path d="M-16 8 L-3 -12 L10 8Z" /><path d="M-2 8 L9 -6 L20 8Z" className="b" /><path d="M-7 -5.5 L-3 -12 L1 -5.5 L-1 -7 L-3 -5 L-5 -7Z" className="s" /></g>)}
+        <g className="kboat" transform="translate(212 512)"><g><path d="M-14 0 H14 L9 7 H-9Z" fill="#FF7A45" /><path d="M0 -1 V-20 L11 -4Z" fill="#fff" stroke="#D5E6F8" strokeWidth="1" /><path d="M-1 -1 V-15 L-9 -3Z" fill="#FFD45C" /></g></g>
+        {qs.slice(0, 7).map((q, i) => { const d = segD(KCITY[i], KCITY[i + 1], i); return <g key={i}><path d={d} className={cx('kroute', i < ci ? 'on' : i === 6 ? 'sea' : '')} />{i < ci ? <path d={d} className="kflow" /> : i === ci ? <path d={d} className="knext" /> : null}</g>; })}
+        {KCLOUD.map(([y, d, w], i) => <g key={i} className="kcloud" style={{ animationDelay: -d * 40 + 's', '--y': y + 'px' }}><g transform={`scale(${w / 40})`}><ellipse cx="0" cy="0" rx="20" ry="9" /><ellipse cx="-8" cy="-5" rx="9" ry="8" /><ellipse cx="6" cy="-8" rx="11" ry="10" /></g></g>)}
       </svg>
       <div className="kml" style={{ right: '3%', top: '30%' }}>동해</div><div className="kml" style={{ left: '2%', top: '44%' }}>서해</div><div className="kml" style={{ left: '50%', top: '93%' }}>남해</div>
-      <div className="kprog"><b>{qs.filter((q) => q.correct).length}<small>/{qs.length}곳</small></b><span>도착</span></div>
+      <div className="kprog"><i style={{ '--p': pct }}><Img n="r_lvup" /></i><span><b>{solved}<small>/{qs.length}곳</small></b><em>도착</em></span></div>
       {qs.slice(0, 8).map((q, i) => {
         const [n, x, y, side] = KCITY[i];
-        return (<button key={q.id} className={cx('kpin', side && 'side', q.correct && 'done', q === cur && 'cur', q.correct === false && 'wrong', q.category === 'BONUS' && 'bonus')} style={{ left: x / KW * 100 + '%', top: y / KH * 100 + '%' }} onClick={() => go('quiz', { id: q.id })}>
+        return (<button key={q.id} className={cx('kpin', side && 'side', q.correct && 'done', q === cur && 'cur', q.correct === false && 'wrong', q.category === 'BONUS' && 'bonus')} style={{ left: x / KW * 100 + '%', top: y / KH * 100 + '%', '--d': i * 70 + 'ms' }} onClick={() => go('quiz', { id: q.id })}>
           <span className="kdot"><Img n={q.correct ? 'i_check' : q.image || QIMG[q.category] || 'o_q'} /></span>
           <span className="ktx"><span className="kname"><em>{i + 1}</em>{n}</span><span className="ktopic">{qCat(q)}</span></span></button>);
       })}
-      <Img n={avatar} className="kpawn" style={{ left: pc[1] / KW * 100 + '%', top: pc[2] / KH * 100 + '%' }} />
+      <i className="kpshd" style={pp} />
+      <Img n={avatar} className="kpawn" style={pp} />
     </div>
   );
 }
