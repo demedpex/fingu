@@ -62,7 +62,7 @@ export function Hdr({ t, x, nb, r, style, onBack }) {
 
 export function DateChip({ date }) {
   const { flip } = uiStore.use();
-  return <span className={cx('datechip', flip && 'dflip')} key={flip} onClick={() => actions.timeSheet()}><i><Ico n="clock" size={13} /></i><i>{md(date)} ({dw(date)})</i></span>;
+  return <span className={cx('datechip', flip && 'dflip')} key={flip} onClick={() => actions.timeSheet()}><i><Ico n="clock" size={13} /></i><i>{md(date)}<span className="dwk"> ({dw(date)})</span></i></span>;
 }
 export function TopBar({ title, dark }) {
   const me = useMe();

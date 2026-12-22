@@ -1048,3 +1048,18 @@ img.wico{width:64px;height:64px;object-fit:contain;margin:0 auto 8px;display:blo
 .tg{width:46px;height:28px;border-radius:14px;background:var(--g300);position:relative;flex:none;transition:.2s}
 .tg i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s}
 .tg.on{background:var(--sky)}.tg.on i{left:21px}
+
+/* 좁은 화면 (320px대 폰): 머리글, 금액, 미션 글자가 한 글자씩 쪼개지지 않게 */
+.topbar .brand,.datechip,.mf-t b,.misnext .go{white-space:nowrap}
+@media (max-width:359px){
+  .topbar{gap:4px;padding-left:12px;padding-right:12px}
+  .topbar .brand{font-size:17px}
+  .topbar .ibtn{width:36px}
+  .datechip{padding:0 9px;font-size:11.5px}
+  .datechip .dwk{display:none}
+  .mf-t b{font-size:14.5px}
+  .misnext{gap:10px;padding:14px 12px}
+  .misnext .mt{font-size:15.5px}
+  .misnext .go{padding:0 11px;font-size:13px}
+  .lg-it .cap{white-space:normal}
+}
