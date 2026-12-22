@@ -107,6 +107,7 @@ img,video{display:block;max-width:100%}
 a{color:inherit}
 h1,h2,h3{text-wrap:balance}
 p{text-wrap:pretty}
+.lead,.card p,.st p,.hero p,.end p,.pts li,.crs li p,.xs p{text-wrap:balance}
 .w{max-width:1120px;margin:0 auto;padding:0 32px}
 section{padding:112px 0}
 .bg2{background:var(--bg)}
@@ -231,10 +232,11 @@ nav .btn{height:40px;padding:0 16px;font-size:15px;border-radius:12px}
 .cy .tg{display:block;font-size:14px;font-weight:700;color:var(--b);margin-top:4px}
 
 /* tour */
-.tabs{display:inline-flex;background:#fff;border-radius:16px;padding:5px;margin-top:36px;position:relative;box-shadow:inset 0 0 0 1px var(--line)}
+.tabs{display:inline-grid;grid-template-columns:1fr 1fr;background:#fff;border-radius:16px;padding:5px;margin-top:36px;position:relative;box-shadow:inset 0 0 0 1px var(--line)}
 .tabs button{position:relative;z-index:1;border:0;background:none;font:inherit;font-weight:700;font-size:16px;padding:10px 22px;border-radius:12px;color:var(--ink3);cursor:pointer;transition:color .25s}
 .tabs button.on{color:#fff}
-.tabs .pill{position:absolute;top:5px;bottom:5px;left:5px;background:var(--b);border-radius:12px;transition:transform .35s cubic-bezier(.3,1,.4,1),width .35s}
+.tabs .pill{position:absolute;top:5px;bottom:5px;left:5px;width:calc(50% - 5px);background:var(--b);border-radius:12px;transition:transform .35s cubic-bezier(.3,1,.4,1)}
+.tabs.r .pill{transform:translateX(100%)}
 .tour{display:grid;grid-template-columns:repeat(4,1fr);gap:40px 24px;margin-top:36px}
 .tour[hidden]{display:none}
 .tour .ph{animation:up .6s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i) * 60ms)}
@@ -351,7 +353,7 @@ footer{background:var(--navy);color:rgba(255,255,255,.6);font-size:14px;padding:
   .g2,.g3,.g4{grid-template-columns:1fr}
   .vd{grid-template-columns:1fr}
   .vd .vf{width:min(100%,280px);margin:0 auto}
-  .tabs{display:flex}.tabs button{flex:1;padding:10px 12px}
+  .tabs{display:grid}.tabs button{padding:10px 12px}
   .tour{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:16px;margin:32px -20px 0;padding:0 20px 12px;scroll-padding:0 20px;scrollbar-width:none}
   .tour::-webkit-scrollbar{display:none}
   .tour .ph{flex:0 0 64%;scroll-snap-align:start}
@@ -373,15 +375,11 @@ JS = r'''
 const nav=document.querySelector('nav');
 addEventListener('scroll',()=>nav.classList.toggle('sc',scrollY>8),{passive:true});
 // 탭 + 움직이는 하이라이트
-const tabs=document.querySelector('.tabs'),pill=tabs.querySelector('.pill');
-const movePill=b=>{pill.style.width=b.offsetWidth+'px';pill.style.transform='translateX('+(b.offsetLeft-5)+'px)'};
-tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{
-  tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+const tabs=document.querySelector('.tabs'),tb=[...tabs.querySelectorAll('button')];
+tb.forEach((b,i)=>b.onclick=()=>{
+  tb.forEach(x=>x.classList.toggle('on',x===b));tabs.classList.toggle('r',i===1);
   document.querySelectorAll('.tour').forEach(t=>t.hidden=t.id!==b.dataset.t);
-  movePill(b);
 });
-const sync=()=>movePill(tabs.querySelector('.on'));
-sync();addEventListener('resize',sync);document.fonts&&document.fonts.ready.then(sync);
 // 순서대로 등장
 document.querySelectorAll('.sg').forEach(g=>[...g.children].forEach((c,i)=>c.style.setProperty('--i',i+1)));
 document.querySelectorAll('.tour').forEach(g=>[...g.children].forEach((c,i)=>c.style.setProperty('--i',i)));
